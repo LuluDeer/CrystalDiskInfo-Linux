@@ -35,3 +35,5 @@ build-*/
 *.AppImage
 *.tar.xz
 compile_commands.json
+
+aqtinstall.log
