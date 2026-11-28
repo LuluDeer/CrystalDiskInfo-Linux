@@ -1,0 +1,19 @@
+#!/bin/sh
+# Debian maintainer script for crystaldiskinfo-common/-cli/-gui.
+# Running it more than once is harmless; absent binaries and missing tools
+# are intentionally ignored so installs work on minimal systems.
+
+set -e
+
+for bin in /usr/bin/crystaldiskinfo-cli /usr/bin/crystaldiskinfo; do
+    if [ -x "$bin" ]; then
+        command -v setcap >/dev/null 2>&1 && setcap cap_sys_rawio+ep "$bin" || true
+    fi
+done
+
+if command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload-rules >/dev/null 2>&1 || true
+    udevadm trigger --subsystem-match=block >/dev/null 2>&1 || true
+fi
+
+exit 0

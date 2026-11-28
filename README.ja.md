@@ -2,6 +2,8 @@
 
 # CrystalDiskInfo
 
+> **フォークについて**: 本リポジトリは [hiyohiyo/CrystalDiskInfo](https://github.com/hiyohiyo/CrystalDiskInfo) のフォークです。Windows 版ソースはそのまま保持し、Linux 版（CLI / Qt GUI）とマルチアーキテクチャのパッケージを追加しています。詳細は [README.md](./README.md) と [PLAN.md](./PLAN.md) を参照してください。
+
 ## 概要
 CrystalDiskInfo はディスク情報ツールです。
 

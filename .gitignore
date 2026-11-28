@@ -27,3 +27,11 @@ libgcc32.a
 libgcc64.a
 JMicronUsbRaid32d.lib
 JMicronUsbRaid64d.lib
+
+# Linux build artifacts
+build/
+build-*/
+*.deb
+*.AppImage
+*.tar.xz
+compile_commands.json

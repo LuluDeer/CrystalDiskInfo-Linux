@@ -1,0 +1,28 @@
+Package: @CPACK_DEBIAN_PACKAGE_NAME@@CDI_CONTROL_SUFFIX@
+Version: @CPACK_PACKAGE_VERSION@
+Architecture: @CDI_CONTROL_ARCHITECTURE@
+Maintainer: @CPACK_DEBIAN_PACKAGE_MAINTAINER@
+Section: @CPACK_DEBIAN_PACKAGE_SECTION@
+Priority: @CPACK_DEBIAN_PACKAGE_PRIORITY@
+Depends: @CDI_CONTROL_DEPENDS@
+Homepage: @CPACK_DEBIAN_PACKAGE_HOMEPAGE@
+Description: @CPACK_PACKAGE_DESCRIPTION_SUMMARY@
+ @CPACK_PACKAGE_DESCRIPTION@
+
+# This file is a reviewable CPack DEB control template. Release builds use
+# CPack DEB component variables in linux/cmake/Packaging.cmake; the fields
+# below document the three generated packages.
+#
+# Package: crystaldiskinfo-common
+# Architecture: all
+# Depends: udev
+#
+# Package: crystaldiskinfo-cli
+# Architecture: <mapped: amd64|arm64|armhf|i386|riscv64>
+# Depends: crystaldiskinfo-common (= @CPACK_PACKAGE_VERSION@), libc6 (>= 2.17)
+#
+# Package: crystaldiskinfo
+# Architecture: <mapped: amd64|arm64|armhf|i386|riscv64>
+# Depends: crystaldiskinfo-common (= @CPACK_PACKAGE_VERSION@), libc6 (>= 2.17),
+#  libstdc++6 (>= 9), Qt 5 Core/Gui/Widgets (>= 5.15) or
+#  Qt 6 Core/Gui/Widgets (>= 6.2)

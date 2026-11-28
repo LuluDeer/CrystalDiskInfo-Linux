@@ -1,0 +1,17 @@
+CrystalDiskInfo-Linux AppImage Qt licensing notice
+===================================================
+
+The GUI binary in this bundle links Qt Core, Qt Gui and Qt Widgets. Qt is
+distributed under the GNU Lesser General Public License version 3 or later.
+
+  License text:  https://www.gnu.org/licenses/lgpl-3.0.html
+  Qt licensing:  https://doc.qt.io/qt-6/lgpl.html
+  Qt sources:    https://download.qt.io/
+
+The AppImage and the .tar.xz fallback include the Qt shared libraries needed
+by the GUI. They are dynamically loaded from the bundle at runtime. The Qt
+source packages corresponding to the Qt versions listed in appimage.yml can
+be obtained from the Qt download archive above.
+
+CrystalDiskInfo-Linux itself remains MIT-licensed; see docs/copyright for the
+project license and the Debian package copyright summary.

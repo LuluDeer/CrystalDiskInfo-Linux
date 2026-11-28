@@ -1,0 +1,10 @@
+# Whole block devices only; do not widen access to loop, RAM, CD-ROM,
+# software RAID or partition nodes.
+ACTION!="add|change", GOTO="cdi_end"
+
+KERNEL=="ram*|loop*|sr*|fd*|dm-*|md*", GOTO="cdi_end"
+KERNEL=="sd*[0-9]|hd*[0-9]|vd*[0-9]|nvme*n*p[0-9]*", GOTO="cdi_end"
+
+SUBSYSTEM=="block", KERNEL=="sd*|hd*|vd*|nvme*", GROUP="disk", MODE="0660"
+
+LABEL="cdi_end"

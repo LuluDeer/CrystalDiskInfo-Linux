@@ -1,0 +1,45 @@
+schema_version: 1
+# Consumed by linux/packaging/appimage/build-appimage.sh and by CI docs.
+# The script keeps these values in sync; override by editing this file and the
+# script profile table together when bumping Qt or container baselines.
+
+profiles:
+  qt5-compat:
+    qt_major: 5
+    qt_version: "5.15.2"
+    aqt_modules: [qtbase]
+    glibc_baseline: "2.17"
+    containers:
+      x86_64: quay.io/pypa/manylinux2014_x86_64
+      arm64: quay.io/pypa/manylinux2014_aarch64
+    qt_linked_modules: [QtCore, QtGui, QtWidgets]
+    notes:
+      - "No QML/QtQuick, animations, shadows or GPU-specific code paths."
+      - "AppImage plus .tar.xz fallback for systems without FUSE."
+
+  qt6-modern:
+    qt_major: 6
+    qt_version: "6.6.3"
+    aqt_modules: [qtbase]
+    glibc_baseline: "2.28"
+    containers:
+      x86_64: debian:10-slim
+      arm64: debian:10-slim
+    qt_linked_modules: [QtCore, QtGui, QtWidgets]
+    notes:
+      - "Modern Qt 6 Widgets build for current distributions."
+      - "Same source tree as the Qt 5 compatibility profile."
+
+architectures:
+  x86_64:
+    aqt_arch: gcc_64
+    linuxdeploy_arch: x86_64
+    platform: amd64
+  arm64:
+    aqt_arch: gcc_arm64
+    linuxdeploy_arch: aarch64
+    platform: arm64
+
+artifacts:
+  appimage: "crystaldiskinfo-<arch>-<profile>.AppImage"
+  fallback: "crystaldiskinfo-<arch>-<profile>.tar.xz"

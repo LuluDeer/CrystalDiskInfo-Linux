@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCDI_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build -j2
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cdi-build-amd64
+          path: build/
+          if-no-files-found: ignore
+
+  build-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCDI_BUILD_TESTS=ON
+
+      # 骨架阶段 core/cli/gui 尚未落地，构建与测试步骤优雅跳过。
+      - name: Build
+        if: hashFiles('linux/core/CMakeLists.txt') != ''
+        continue-on-error: true
+        run: cmake --build build -j2
+
+      - name: Test
+        if: hashFiles('linux/core/CMakeLists.txt') != ''
+        continue-on-error: true
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cdi-build-arm64
+          path: build/
+          if-no-files-found: ignore
+
+  lint:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check whitespace errors
+        run: git diff --check
+
+  build-gui:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qtbase5-dev
+
+      - name: Configure and build GUI
+        run: |
+          cmake -S . -B build-gui -DCDI_BUILD_GUI=ON -DCDI_BUILD_CLI=OFF -DCDI_BUILD_TESTS=OFF
+          cmake --build build-gui -j2
+
+      - name: Offscreen smoke test
+        run: |
+          set +e
+          QT_QPA_PLATFORM=offscreen timeout 5s ./build-gui/linux/gui/crystaldiskinfo
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ]; then
+            echo "GUI exited unexpectedly: $rc"
+            exit "$rc"
+          fi
