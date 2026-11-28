@@ -16,6 +16,10 @@
 
 ## Quick start on Linux
 
+### Download prebuilt packages
+
+Grab the latest `.deb`, static CLI ELF, or Qt5/Qt6 GUI tarball from the [Releases page](https://github.com/LuluDeer/CrystalDiskInfo-Linux-Native/releases/latest). Verify downloads with `SHA256SUMS` in the same release.
+
 ### Build
 
 ```sh

@@ -16,6 +16,10 @@
 
 ## Linux 快速开始
 
+### 下载预编译包
+
+从 [Release 页面](https://github.com/LuluDeer/CrystalDiskInfo-Linux-Native/releases/latest) 下载最新 `.deb`、静态 CLI ELF 或 Qt5/Qt6 GUI 压缩包，并用同一 Release 中的 `SHA256SUMS` 校验。
+
 ### 编译
 
 ```sh
