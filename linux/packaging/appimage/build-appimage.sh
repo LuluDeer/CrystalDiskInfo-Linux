@@ -155,7 +155,7 @@ else
     export CMAKE_PREFIX_PATH="${QT_ROOT}"
 fi
 export QT_QPA_PLATFORM=offscreen
-# Ubuntu's qmake goes through qtchooser; select the matching Qt major.
+# Use qtchooser to select the matching Qt major.
 if [ "${FLAVOR}" = "qt6-modern" ]; then
     export QT_SELECT=qt6
 else
