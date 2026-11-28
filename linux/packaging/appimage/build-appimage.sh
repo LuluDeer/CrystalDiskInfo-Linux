@@ -55,6 +55,7 @@ case "${arch}" in
         platform="linux/amd64"
         linuxdeploy_arch="x86_64"
         aqt_arch="gcc_64"
+        use_system_qt=0
         if [[ "${flavor}" == "qt5-compat" ]]; then
             base_image="${QT5_IMAGE:-quay.io/pypa/manylinux2014_x86_64}"
         else
@@ -62,13 +63,15 @@ case "${arch}" in
         fi
         ;;
     arm64)
+        # Qt 5.15.2 / 6.6.3 have no official aqt gcc_arm64 binaries, so use
+        # the distribution's Qt packages on arm64.
         platform="linux/arm64"
         linuxdeploy_arch="aarch64"
-        aqt_arch="gcc_arm64"
-        if [[ "${flavor}" == "qt5-compat" ]]; then
-            base_image="${QT5_IMAGE:-quay.io/pypa/manylinux2014_aarch64}"
-        else
-            base_image="${QT6_IMAGE:-ubuntu:22.04}"
+        aqt_arch=""
+        use_system_qt=1
+        base_image="${QT5_IMAGE:-arm64v8/ubuntu:22.04}"
+        if [[ "${flavor}" == "qt6-modern" ]]; then
+            base_image="${QT6_IMAGE:-arm64v8/ubuntu:22.04}"
         fi
         ;;
     *)
@@ -93,6 +96,7 @@ qt_plugin_base="${QT_PLUGIN_BASE_URL:-https://github.com/linuxdeploy/linuxdeploy
     -e ARCH="${arch}" \
     -e QT_VERSION="${qt_version}" \
     -e AQT_ARCH="${aqt_arch}" \
+    -e USE_SYSTEM_QT="${use_system_qt}" \
     -e LINUXDEPLOY_ARCH="${linuxdeploy_arch}" \
     -e OUTPUT_DIR="/work/${output_rel}" \
     -e LINUXDEPLOY_BASE="${linuxdeploy_base}" \
@@ -120,29 +124,35 @@ if command -v yum >/dev/null 2>&1; then
     fi
 else
     apt-get update
+    QT_APT_PKG=""
+    if [ "${USE_SYSTEM_QT}" = "1" ]; then
+        if [ "${FLAVOR}" = "qt5-compat" ]; then
+            QT_APT_PKG="qtbase5-dev"
+        else
+            QT_APT_PKG="qt6-base-dev"
+        fi
+    fi
     apt-get install -y --no-install-recommends \
         build-essential python3 python3-pip curl ca-certificates \
-        file xz-utils libgl1-mesa-dev
+        file xz-utils libgl1-mesa-dev ${QT_APT_PKG:-}
     PYTHON_BIN="$(command -v python3)"
 fi
+export PATH="$(dirname "${PYTHON_BIN}"):${PATH}"
 
 "${PYTHON_BIN}" -m pip install --upgrade pip setuptools wheel
 "${PYTHON_BIN}" -m pip install --upgrade cmake ninja aqtinstall
 
-rm -rf /opt/qt
-# Qt 5 bundles qtbase in the main archive; Qt 6 exposes it as a module.
-if [ "${FLAVOR}" = "qt6-modern" ]; then
-    "${PYTHON_BIN}" -m aqt install-qt linux desktop "${QT_VERSION}" "${AQT_ARCH}" \
-        -m qtbase -O /opt/qt
+QT_ROOT=""
+if [ "${USE_SYSTEM_QT}" = "1" ]; then
+    echo "Using distribution Qt packages (${QT_APT_PKG:-})"
 else
-    "${PYTHON_BIN}" -m aqt install-qt linux desktop "${QT_VERSION}" "${AQT_ARCH}" \
-        -O /opt/qt
+    rm -rf /opt/qt
+    "${PYTHON_BIN}" -m aqt install-qt linux desktop "${QT_VERSION}" "${AQT_ARCH}" -O /opt/qt
+    QT_ROOT="/opt/qt/${QT_VERSION}/${AQT_ARCH}"
+    test -x "${QT_ROOT}/bin/qmake"
+    export PATH="${QT_ROOT}/bin:${PATH}"
+    export CMAKE_PREFIX_PATH="${QT_ROOT}"
 fi
-
-QT_ROOT="/opt/qt/${QT_VERSION}/${AQT_ARCH}"
-test -x "${QT_ROOT}/bin/qmake"
-export PATH="${QT_ROOT}/bin:${PATH}"
-export CMAKE_PREFIX_PATH="${QT_ROOT}"
 export QT_QPA_PLATFORM=offscreen
 export APPIMAGE_EXTRACT_AND_RUN=1
 

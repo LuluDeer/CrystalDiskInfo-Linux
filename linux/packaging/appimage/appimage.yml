@@ -11,7 +11,10 @@ profiles:
     glibc_baseline: "2.17"
     containers:
       x86_64: quay.io/pypa/manylinux2014_x86_64
-      arm64: quay.io/pypa/manylinux2014_aarch64
+      arm64: arm64v8/ubuntu:22.04
+    qt_source:
+      x86_64: aqtinstall 5.15.2 gcc_64
+      arm64: distro qtbase5-dev
     qt_linked_modules: [QtCore, QtGui, QtWidgets]
     notes:
       - "No QML/QtQuick, animations, shadows or GPU-specific code paths."
@@ -24,7 +27,10 @@ profiles:
     glibc_baseline: "2.35"
     containers:
       x86_64: ubuntu:22.04
-      arm64: ubuntu:22.04
+      arm64: arm64v8/ubuntu:22.04
+    qt_source:
+      x86_64: aqtinstall 6.6.3 gcc_64
+      arm64: distro qt6-base-dev
     qt_linked_modules: [QtCore, QtGui, QtWidgets]
     notes:
       - "Modern Qt 6 Widgets build for current distributions."

@@ -1,0 +1,6 @@
+2026-11-29 00:20:48,873 - aqt.helper - DEBUG - helper 125678298399232 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt5_5152/Updates.xml.sha256
+2026-11-29 00:21:01,338 - aqt.helper - DEBUG - helper 125678298399232 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt5_5152_wasm/Updates.xml.sha256
+2026-11-29 00:21:10,435 - aqt.helper - DEBUG - helper 132586058461696 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_663/Updates.xml.sha256
+2026-11-29 00:21:20,314 - aqt.helper - DEBUG - helper 132586058461696 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_663_wasm_singlethread/Updates.xml.sha256
+2026-11-29 00:21:26,701 - aqt.helper - DEBUG - helper 132586058461696 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_663_wasm_multithread/Updates.xml.sha256
+2026-11-29 00:21:36,672 - aqt.helper - DEBUG - helper 140615242150400 Attempt to download checksum at https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_663/Updates.xml.sha256
