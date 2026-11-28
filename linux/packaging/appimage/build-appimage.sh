@@ -155,6 +155,12 @@ else
     export CMAKE_PREFIX_PATH="${QT_ROOT}"
 fi
 export QT_QPA_PLATFORM=offscreen
+# Ubuntu's qmake goes through qtchooser; select the matching Qt major.
+if [ "${FLAVOR}" = "qt6-modern" ]; then
+    export QT_SELECT=qt6
+else
+    export QT_SELECT=qt5
+fi
 export APPIMAGE_EXTRACT_AND_RUN=1
 
 cmake -S . -B build-appimage -G Ninja \
@@ -185,7 +191,7 @@ Categories=System;Monitor;
 Terminal=false
 DESKTOP
 
-printf "%s" "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" \
+printf "%s" "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" \
     | base64 -d > "${APPDIR}/usr/share/icons/hicolor/256x256/apps/crystaldiskinfo.png"
 
 cp docs/copyright "${APPDIR}/usr/share/doc/crystaldiskinfo/copyright"
