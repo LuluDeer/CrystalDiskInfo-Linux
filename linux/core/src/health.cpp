@@ -61,6 +61,26 @@ bool isCritical(std::uint8_t id) {
     return id == 5 || id == 197 || id == 198 || id == 187;
 }
 
+// Official Windows-aligned NVMe attributes are identified by BOTH the ID
+// (0x01..0x0F) and the exact English name, so ATA attributes such as id=9
+// "Power-On Hours" are never mistaken for NVMe semantics.
+bool isNvmeOfficial(const SmartAttribute& a, std::uint8_t id, const char* name) {
+    return a.id == id && a.name == name;
+}
+
+bool isInformationalNvme(const SmartAttribute& a) {
+    return isNvmeOfficial(a, 0x02, "Composite Temperature") ||
+           isNvmeOfficial(a, 0x04, "Available Spare Threshold") ||
+           isNvmeOfficial(a, 0x06, "Data Units Read") ||
+           isNvmeOfficial(a, 0x07, "Data Units Written") ||
+           isNvmeOfficial(a, 0x08, "Host Read Commands") ||
+           isNvmeOfficial(a, 0x09, "Host Write Commands") ||
+           isNvmeOfficial(a, 0x0A, "Controller Busy Time") ||
+           isNvmeOfficial(a, 0x0B, "Power Cycles") ||
+           isNvmeOfficial(a, 0x0C, "Power-On Hours") ||
+           isNvmeOfficial(a, 0x0D, "Unsafe Shutdowns");
+}
+
 Health computeFromValues(const SmartData& data) {
     if (data.attributes.empty()) {
         return Health::Unknown;
@@ -70,12 +90,68 @@ Health computeFromValues(const SmartData& data) {
     bool caution = false;
 
     for (const SmartAttribute& a : data.attributes) {
-        // NVMe critical warning: any non-zero bit signals degradation/failure.
+        // --- Official NVMe SMART IDs (Windows-aligned mapping) ---
+        if (isNvmeOfficial(a, 0x01, "Critical Warning")) {
+            anyKnown = true;
+            if (a.raw != 0) {
+                return Health::Bad;
+            }
+            continue;
+        }
+        if (isNvmeOfficial(a, 0x05, "Percentage Used")) {
+            anyKnown = true;
+            const int used = (a.normalized >= 0) ? a.normalized
+                                                 : static_cast<int>(a.raw & 0xFFu);
+            if (used >= 100) {
+                return Health::Bad;
+            }
+            if (used >= 85) {
+                caution = true;
+            }
+            continue;
+        }
+        if (isNvmeOfficial(a, 0x03, "Available Spare")) {
+            anyKnown = true;
+            int threshold = 10;
+            for (const SmartAttribute& t : data.attributes) {
+                if (isNvmeOfficial(t, 0x04, "Available Spare Threshold")) {
+                    threshold = static_cast<int>(t.raw & 0xFFu);
+                    break;
+                }
+            }
+            const int spare = (a.normalized >= 0) ? a.normalized
+                                                  : static_cast<int>(a.raw & 0xFFu);
+            if (spare <= 0) {
+                return Health::Bad;
+            }
+            if (spare < threshold) {
+                caution = true;
+            }
+            continue;
+        }
+        if (isNvmeOfficial(a, 0x0E, "Media and Data Integrity Errors")) {
+            anyKnown = true;
+            if (a.raw != 0) {
+                return Health::Bad;
+            }
+            continue;
+        }
+        // Error log entries are informational: Windows shows Good with a
+        // non-zero count. Do not let it degrade overall health.
+        if (isNvmeOfficial(a, 0x0F, "Error Information Log Entries")) {
+            continue;
+        }
+        if (isInformationalNvme(a)) {
+            // Counters and threshold values are not health measurements.
+            continue;
+        }
+
+        // --- Legacy ATA / pre-v0.1.7 NVMe attributes ---
         if (a.name.find("Critical Warning") != std::string::npos && a.raw != 0) {
             return Health::Bad;
         }
 
-        // Life remaining attributes: normalized is 0..100 remaining percent.
+        // Older NVMe life attributes stored remaining percent (100 - used).
         if ((a.id == 172 || a.id == 202) && a.normalized >= 0) {
             anyKnown = true;
             if (a.normalized <= 0) {

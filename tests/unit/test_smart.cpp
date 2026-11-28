@@ -223,6 +223,18 @@ CDI_TEST(json_schema_fields_from_fixtures) {
     data.health = cdi::Health::Good;
     data.temperature_c = 33;
     data.power_on_hours = 1234;
+    // PLAN.md 6/6.1 固定 schema 的全部新字段；CLI 序列化由 lead 在 formatters.cpp 同步。
+    data.health_percent = 97;
+    data.power_on_count = 12;
+    data.host_reads_bytes = 512000;
+    data.host_writes_bytes = 1024000;
+    data.capacity_bytes = 512000000;
+    data.rotation_rate = 0;
+    data.interface_name = "Serial ATA";
+    data.transfer_mode = "PCIe 3.0 x4";
+    data.standard = "NVMe Express 1.4";
+    data.features = "S.M.A.R.T., TRIM";
+    data.drive_letter = "/";
     data.attributes = cdi::parseAtaSmartValues(sector.data());
 
     CHECK_EQ(data.device.path, std::string{"/dev/sda"});
@@ -234,6 +246,17 @@ CDI_TEST(json_schema_fields_from_fixtures) {
     CHECK(data.health == cdi::Health::Good);
     CHECK_EQ(data.temperature_c, 33);
     CHECK_EQ(data.power_on_hours, std::uint64_t{1234});
+    CHECK_EQ(data.health_percent, 97);
+    CHECK_EQ(data.power_on_count, std::uint64_t{12});
+    CHECK_EQ(data.host_reads_bytes, std::uint64_t{512000});
+    CHECK_EQ(data.host_writes_bytes, std::uint64_t{1024000});
+    CHECK_EQ(data.capacity_bytes, std::uint64_t{512000000});
+    CHECK_EQ(data.rotation_rate, 0);
+    CHECK_EQ(data.interface_name, std::string{"Serial ATA"});
+    CHECK_EQ(data.transfer_mode, std::string{"PCIe 3.0 x4"});
+    CHECK_EQ(data.standard, std::string{"NVMe Express 1.4"});
+    CHECK_EQ(data.features, std::string{"S.M.A.R.T., TRIM"});
+    CHECK_EQ(data.drive_letter, std::string{"/"});
 
     CHECK(data.attributes.size() >= std::size_t{1});
     const cdi::SmartAttribute* parsed = findAttribute(data.attributes, 5);
@@ -244,5 +267,200 @@ CDI_TEST(json_schema_fields_from_fixtures) {
         CHECK(parsed->normalized >= 0);
         CHECK_EQ(parsed->raw, std::uint64_t{1});
         CHECK(parsed->status == cdi::Health::Good || parsed->status == cdi::Health::Unknown);
+    }
+}
+
+CDI_TEST(nvme_official_id_name_mapping_01_to_0F) {
+    cdi_fixtures::NvmeLogInput in;
+    in.temperature_k = 323;
+    in.available_spare = 90;
+    in.spare_threshold = 10;
+    in.percentage_used = 7;
+    in.data_units_read = 2;
+    in.data_units_written = 3;
+    in.host_read_commands = 11;
+    in.host_write_commands = 13;
+    in.controller_busy_time = 17;
+    in.power_cycles = 19;
+    in.power_on_hours = 23;
+    in.unsafe_shutdowns = 29;
+    const auto log = cdi_fixtures::buildNvmeLog(in);
+    const auto data = cdi::parseNvmeSmartLog(log.data());
+
+    CHECK_EQ(data.attributes.size(), std::size_t{15});
+    struct Expect { std::uint8_t id; const char* name; };
+    const Expect expected[] = {
+        {0x01, "Critical Warning"},
+        {0x02, "Composite Temperature"},
+        {0x03, "Available Spare"},
+        {0x04, "Available Spare Threshold"},
+        {0x05, "Percentage Used"},
+        {0x06, "Data Units Read"},
+        {0x07, "Data Units Written"},
+        {0x08, "Host Read Commands"},
+        {0x09, "Host Write Commands"},
+        {0x0A, "Controller Busy Time"},
+        {0x0B, "Power Cycles"},
+        {0x0C, "Power-On Hours"},
+        {0x0D, "Unsafe Shutdowns"},
+        {0x0E, "Media and Data Integrity Errors"},
+        {0x0F, "Error Information Log Entries"},
+    };
+    for (const auto& e : expected) {
+        const cdi::SmartAttribute* a = findAttribute(data.attributes, e.id);
+        CHECK(a != nullptr);
+        if (a) {
+            CHECK_EQ(a->name, std::string{e.name});
+        }
+    }
+    // Old ATA-style NVMe ids must not appear any more.
+    CHECK(findAttribute(data.attributes, 170) == nullptr);
+    CHECK(findAttribute(data.attributes, 171) == nullptr);
+    CHECK(findAttribute(data.attributes, 172) == nullptr);
+    CHECK(findAttribute(data.attributes, 173) == nullptr);
+    CHECK(findAttribute(data.attributes, 174) == nullptr);
+    CHECK(findAttribute(data.attributes, 177) == nullptr);
+    CHECK(findAttribute(data.attributes, 202) == nullptr);
+
+    const cdi::SmartAttribute* dur = findAttribute(data.attributes, 0x06);
+    const cdi::SmartAttribute* duw = findAttribute(data.attributes, 0x07);
+    CHECK(dur != nullptr);
+    CHECK(duw != nullptr);
+    if (dur && duw) {
+        CHECK_EQ(dur->raw, std::uint64_t{2});   // raw kept for hex display
+        CHECK_EQ(duw->raw, std::uint64_t{3});
+    }
+}
+
+CDI_TEST(nvme_windows_top_level_fields) {
+    cdi_fixtures::NvmeLogInput in;
+    in.temperature_k = 323;
+    in.percentage_used = 7;
+    in.data_units_read = 2;
+    in.data_units_written = 3;
+    in.power_cycles = 42;
+    in.power_on_hours = 123;
+    const auto log = cdi_fixtures::buildNvmeLog(in);
+    const auto data = cdi::parseNvmeSmartLog(log.data());
+
+    CHECK_EQ(data.host_reads_bytes, std::uint64_t{1024000});  // 2 * 512000
+    CHECK_EQ(data.host_writes_bytes, std::uint64_t{1536000}); // 3 * 512000
+    CHECK_EQ(data.power_on_count, std::uint64_t{42});
+    CHECK_EQ(data.power_on_hours, std::uint64_t{123});
+    CHECK_EQ(data.health_percent, 93); // 100 - 7
+    CHECK_EQ(data.rotation_rate, 0);
+    CHECK_EQ(data.interface_name, std::string{"NVMe Express"});
+    CHECK_EQ(data.features, std::string{"S.M.A.R.T., TRIM, Volatile Write Cache"});
+    CHECK_EQ(data.transport, std::string{"NVMe"});
+}
+
+CDI_TEST(nvme_health_rules_with_new_ids) {
+    // Percentage Used >= 100 -> Bad; >= 85 -> Caution.
+    {
+        cdi_fixtures::NvmeLogInput in;
+        in.percentage_used = 100;
+        const auto data = cdi::parseNvmeSmartLog(cdi_fixtures::buildNvmeLog(in).data());
+        CHECK(data.health == cdi::Health::Bad);
+        CHECK_EQ(data.health_percent, 0);
+    }
+    {
+        cdi_fixtures::NvmeLogInput in;
+        in.percentage_used = 90;
+        const auto data = cdi::parseNvmeSmartLog(cdi_fixtures::buildNvmeLog(in).data());
+        CHECK(data.health == cdi::Health::Caution);
+    }
+    // Available Spare below threshold -> Caution; zero -> Bad.
+    {
+        cdi_fixtures::NvmeLogInput in;
+        in.available_spare = 5;
+        in.spare_threshold = 10;
+        const auto data = cdi::parseNvmeSmartLog(cdi_fixtures::buildNvmeLog(in).data());
+        CHECK(data.health == cdi::Health::Caution);
+    }
+    {
+        cdi_fixtures::NvmeLogInput in;
+        in.available_spare = 0;
+        in.spare_threshold = 10;
+        const auto data = cdi::parseNvmeSmartLog(cdi_fixtures::buildNvmeLog(in).data());
+        CHECK(data.health == cdi::Health::Bad);
+    }
+    // Media Errors -> Bad; Unsafe Shutdowns / Error Entries are informational.
+    {
+        cdi_fixtures::NvmeLogInput in;
+        in.media_errors = 1;
+        const auto data = cdi::parseNvmeSmartLog(cdi_fixtures::buildNvmeLog(in).data());
+        CHECK(data.health == cdi::Health::Bad);
+    }
+    {
+        cdi_fixtures::NvmeLogInput in;
+        in.unsafe_shutdowns = 59;
+        in.error_log_entries = 1;
+        const auto data = cdi::parseNvmeSmartLog(cdi_fixtures::buildNvmeLog(in).data());
+        CHECK(data.health == cdi::Health::Good);
+    }
+    // Clean device stays Good; unknown stays Unknown (covered by assess_health_branches).
+    {
+        const auto data = cdi::parseNvmeSmartLog(cdi_fixtures::buildNvmeLog(0, 300, 10).data());
+        CHECK(data.health == cdi::Health::Good);
+    }
+}
+
+CDI_TEST(nvme_128bit_counter_offsets_low64) {
+    // Values observed on a real device with nvme-cli 2.16.
+    cdi_fixtures::NvmeLogInput in;
+    in.data_units_read = 100898502ULL;
+    in.data_units_written = 71226624ULL;
+    in.host_read_commands = 1333469353ULL;
+    in.host_write_commands = 1392593271ULL;
+    in.controller_busy_time = 2577;
+    in.power_cycles = 3554;
+    in.power_on_hours = 11003;
+    in.unsafe_shutdowns = 25;
+    in.media_errors = 0;
+    in.error_log_entries = 0;
+    const auto log = cdi_fixtures::buildNvmeLog(in);
+
+    const auto read64 = [&log](std::size_t offset) {
+        std::uint64_t value = 0;
+        for (int i = 7; i >= 0; --i) {
+            value = (value << 8) | static_cast<std::uint64_t>(log[offset + static_cast<std::size_t>(i)]);
+        }
+        return value;
+    };
+
+    // 16-byte stride: low 64 bits at the corrected offsets.
+    CHECK_EQ(read64(32), in.data_units_read);
+    CHECK_EQ(read64(48), in.data_units_written);
+    CHECK_EQ(read64(64), in.host_read_commands);
+    CHECK_EQ(read64(80), in.host_write_commands);
+    CHECK_EQ(read64(96), in.controller_busy_time);
+    CHECK_EQ(read64(112), in.power_cycles);
+    CHECK_EQ(read64(128), in.power_on_hours);
+    CHECK_EQ(read64(144), in.unsafe_shutdowns);
+    CHECK_EQ(read64(160), in.media_errors);
+    CHECK_EQ(read64(176), in.error_log_entries);
+
+    // High 64 bits are zero; old 8-byte-stride offsets are never written.
+    CHECK_EQ(read64(40), std::uint64_t{0});
+    CHECK_EQ(read64(56), std::uint64_t{0});
+    CHECK_EQ(read64(72), std::uint64_t{0});
+    CHECK_EQ(read64(88), std::uint64_t{0});
+    CHECK_EQ(read64(104), std::uint64_t{0});
+
+    // End-to-end parse must read the same fields.
+    const auto data = cdi::parseNvmeSmartLog(log.data());
+    CHECK_EQ(data.power_on_count, std::uint64_t{3554});
+    CHECK_EQ(data.power_on_hours, std::uint64_t{11003});
+    CHECK_EQ(data.host_reads_bytes, std::uint64_t{100898502ULL * 512000ULL});
+    CHECK_EQ(data.host_writes_bytes, std::uint64_t{71226624ULL * 512000ULL});
+    const cdi::SmartAttribute* media = findAttribute(data.attributes, 0x0E);
+    CHECK(media != nullptr);
+    if (media) {
+        CHECK_EQ(media->raw, std::uint64_t{0}); // media errors live at 160, not 96
+    }
+    const cdi::SmartAttribute* cbt = findAttribute(data.attributes, 0x0A);
+    CHECK(cbt != nullptr);
+    if (cbt) {
+        CHECK_EQ(cbt->raw, std::uint64_t{2577}); // controller busy time at 96
     }
 }

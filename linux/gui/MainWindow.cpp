@@ -68,24 +68,6 @@ QColor temperatureColor(int celsius)
     return QColor(QStringLiteral("#2e7d32"));
 }
 
-QString valueOrNa(const std::string& value)
-{
-    return value.empty() ? cdi_gui::i18n::tr(Key::NA) : QString::fromUtf8(value.c_str());
-}
-
-QString temperatureText(int celsius)
-{
-    if (celsius <= -273)                       // contract sentinel for "no data"
-        return cdi_gui::i18n::tr(Key::NA);
-    return QString::number(celsius) + QStringLiteral(" \u00b0C");
-}
-
-QString rawText(std::uint64_t raw)
-{
-    return QStringLiteral("0x") +
-           QString::number(static_cast<qulonglong>(raw), 16).toUpper().rightJustified(16, QLatin1Char('0'));
-}
-
 QFont biggerFont(int points, bool bold)
 {
     QFont font = QApplication::font();
@@ -305,7 +287,7 @@ QWidget* MainWindow::createDeviceStrip()
 
         const QString label = QStringLiteral("%1\n%2\n%3")
             .arg(cdi_gui::i18n::healthName(disk.health),
-                 temperatureText(disk.temperature_c),
+                 cdi_gui::i18n::temperatureText(disk.temperature_c),
                  QString::fromStdString(disk.device.path));
         button->setText(label);
         button->setToolTip(QStringLiteral("%1 | %2")
@@ -335,25 +317,20 @@ QWidget* MainWindow::createSummaryPanel()
         " stop:0 #eaf2fb, stop:1 #ffffff);"
         " border: 1px solid #d0d7e2; border-radius: 6px; }"));
 
-    auto* layout = new QHBoxLayout(panel);
-    layout->setContentsMargins(18, 12, 18, 12);
-    layout->setSpacing(28);
-
-    auto* left = new QVBoxLayout;
-    left->setSpacing(4);
+    auto* outer = new QVBoxLayout(panel);
+    outer->setContentsMargins(18, 12, 18, 12);
+    outer->setSpacing(10);
 
     auto* model = new QLabel(panel);
     model->setObjectName(QStringLiteral("modelLabel"));
     model->setFont(biggerFont(8, true));
-    left->addWidget(model);
+    outer->addWidget(model);
 
-    auto* info = new QLabel(panel);
-    info->setObjectName(QStringLiteral("infoLabel"));
-    info->setFont(biggerFont(1, false));
-    applyTextColor(info, QColor(QStringLiteral("#555555")));
-    left->addWidget(info);
+    auto* columns = new QHBoxLayout;
+    columns->setSpacing(28);
 
-    left->addStretch(1);
+    auto* left = new QVBoxLayout;
+    left->setSpacing(4);
 
     auto* healthTitle = new QLabel(cdi_gui::i18n::tr(Key::LabelHealthStatus), panel);
     healthTitle->setFont(biggerFont(1, false));
@@ -364,32 +341,57 @@ QWidget* MainWindow::createSummaryPanel()
     healthValue->setFont(biggerFont(10, true));
     left->addWidget(healthValue);
 
+    auto* lifeValue = new QLabel(panel);
+    lifeValue->setObjectName(QStringLiteral("lifeValue"));
+    lifeValue->setFont(biggerFont(2, true));
+    left->addWidget(lifeValue);
+
+    left->addStretch(1);
+
+    auto* temperatureTitle = new QLabel(cdi_gui::i18n::tr(Key::LabelTemperature), panel);
+    temperatureTitle->setFont(biggerFont(1, false));
+    left->addWidget(temperatureTitle);
+
     auto* temperatureValue = new QLabel(panel);
     temperatureValue->setObjectName(QStringLiteral("temperatureValue"));
     temperatureValue->setFont(biggerFont(12, true));
     left->addWidget(temperatureValue);
 
-    auto* form = new QFormLayout;
-    form->setLabelAlignment(Qt::AlignRight);
-    form->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
-    form->setHorizontalSpacing(18);
-    form->setVerticalSpacing(7);
+    columns->addLayout(left, 2);
 
-    const auto addField = [&](const char* objectName, Key labelKey) {
+    const auto addField = [panel](QFormLayout* form, const char* objectName, Key labelKey) {
         auto* value = new QLabel(panel);
         value->setObjectName(QString::fromLatin1(objectName));
         form->addRow(new QLabel(cdi_gui::i18n::tr(labelKey), panel), value);
     };
-    addField("fieldFirmware", Key::LabelFirmware);
-    addField("fieldSerial", Key::LabelSerial);
-    addField("fieldInterface", Key::LabelInterface);
-    addField("fieldTransport", Key::LabelTransferMode);
-    addField("fieldPowerOnCount", Key::LabelPowerOnCount);
-    addField("fieldPowerOnHours", Key::LabelPowerOnHours);
-    addField("fieldPath", Key::LabelPath);
 
-    layout->addLayout(left, 2);
-    layout->addLayout(form, 3);
+    auto* middle = new QFormLayout;
+    middle->setLabelAlignment(Qt::AlignRight);
+    middle->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
+    middle->setHorizontalSpacing(18);
+    middle->setVerticalSpacing(7);
+    addField(middle, "fieldFirmware", Key::LabelFirmware);
+    addField(middle, "fieldSerial", Key::LabelSerial);
+    addField(middle, "fieldInterface", Key::LabelInterface);
+    addField(middle, "fieldTransport", Key::LabelTransferMode);
+    addField(middle, "fieldDriveLetter", Key::DriveLetter);
+    addField(middle, "fieldStandard", Key::Standard);
+    addField(middle, "fieldFeatures", Key::Features);
+    columns->addLayout(middle, 3);
+
+    auto* right = new QFormLayout;
+    right->setLabelAlignment(Qt::AlignRight);
+    right->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
+    right->setHorizontalSpacing(18);
+    right->setVerticalSpacing(7);
+    addField(right, "fieldTotalHostReads", Key::TotalHostReads);
+    addField(right, "fieldTotalHostWrites", Key::TotalHostWrites);
+    addField(right, "fieldRotationRate", Key::RotationRate);
+    addField(right, "fieldPowerOnCount", Key::PowerOnCount);
+    addField(right, "fieldPowerOnHours", Key::PowerOnHours);
+    columns->addLayout(right, 3);
+
+    outer->addLayout(columns, 1);
 
     fillSummary(panel, m_devices.empty() ? nullptr : &m_devices[static_cast<std::size_t>(currentIndex())]);
     return panel;
@@ -398,55 +400,70 @@ QWidget* MainWindow::createSummaryPanel()
 void MainWindow::fillSummary(QWidget* panel, const cdi::SmartData* data)
 {
     auto* model = panel->findChild<QLabel*>(QStringLiteral("modelLabel"));
-    auto* info = panel->findChild<QLabel*>(QStringLiteral("infoLabel"));
     auto* health = panel->findChild<QLabel*>(QStringLiteral("healthValue"));
+    auto* life = panel->findChild<QLabel*>(QStringLiteral("lifeValue"));
     auto* temperature = panel->findChild<QLabel*>(QStringLiteral("temperatureValue"));
 
-    const auto setField = [&](const char* name, const QString& text) {
+    const auto setField = [panel](const char* name, const QString& text) {
         if (auto* label = panel->findChild<QLabel*>(QString::fromLatin1(name)))
             label->setText(text);
     };
 
+    const QString na = cdi_gui::i18n::naText();
+    const auto resetFields = [&setField, &na]() {
+        setField("fieldFirmware", na);
+        setField("fieldSerial", na);
+        setField("fieldInterface", cdi_gui::i18n::busName(cdi::Bus::Unknown));
+        setField("fieldTransport", na);
+        setField("fieldDriveLetter", na);
+        setField("fieldStandard", na);
+        setField("fieldFeatures", na);
+        setField("fieldTotalHostReads", na);
+        setField("fieldTotalHostWrites", na);
+        setField("fieldRotationRate", na);
+        setField("fieldPowerOnCount", na);
+        setField("fieldPowerOnHours", na);
+    };
+
     if (!data) {
         model->setText(cdi_gui::i18n::tr(Key::NoDisks));
-        info->setText(cdi_gui::i18n::tr(Key::NoDisksHint).arg(QCoreApplication::applicationFilePath()));
-        info->setWordWrap(true);
+        model->setToolTip(cdi_gui::i18n::tr(Key::NoDisksHint).arg(QCoreApplication::applicationFilePath()));
         health->setText(cdi_gui::i18n::tr(Key::HealthUnknown));
         applyTextColor(health, healthColor(cdi::Health::Unknown));
-        temperature->setText(cdi_gui::i18n::tr(Key::NA));
+        life->setText(cdi_gui::i18n::labeledValue(Key::Life, na));
+        temperature->setText(na);
         applyTextColor(temperature, healthColor(cdi::Health::Unknown));
-        setField("fieldFirmware", cdi_gui::i18n::tr(Key::NA));
-        setField("fieldSerial", cdi_gui::i18n::tr(Key::NA));
-        setField("fieldInterface", cdi_gui::i18n::tr(Key::BusUnknown));
-        setField("fieldTransport", cdi_gui::i18n::tr(Key::NA));
-        setField("fieldPowerOnCount", cdi_gui::i18n::tr(Key::NA));
-        setField("fieldPowerOnHours", cdi_gui::i18n::tr(Key::NA));
-        setField("fieldPath", cdi_gui::i18n::tr(Key::NA));
+        resetFields();
         return;
     }
 
-    const QString path = QString::fromStdString(data->device.path);
-    const QString modelText = data->device.model.empty() ? path : QString::fromStdString(data->device.model);
-    model->setText(modelText);
-    info->setText(QStringLiteral("%1  |  %2").arg(path, valueOrNa(data->transport)));
-    info->setWordWrap(true);
+    const QString modelName = cdi_gui::i18n::valueOrNa(data->device.model);
+    const QString capacity = cdi_gui::i18n::capacityText(data->capacity_bytes);
+    model->setText(capacity == na ? modelName : modelName + QStringLiteral(" : ") + capacity);
+    model->setToolTip(QString::fromStdString(data->device.path));
 
     health->setText(cdi_gui::i18n::healthName(data->health));
     applyTextColor(health, healthColor(data->health));
+    life->setText(cdi_gui::i18n::labeledValue(
+        Key::Life, cdi_gui::i18n::lifeText(data->health_percent)));
 
-    temperature->setText(temperatureText(data->temperature_c));
+    temperature->setText(cdi_gui::i18n::temperatureText(data->temperature_c));
     applyTextColor(temperature, data->temperature_c <= -273
                                     ? healthColor(cdi::Health::Unknown)
                                     : temperatureColor(data->temperature_c));
 
-    setField("fieldFirmware", valueOrNa(data->device.firmware));
-    setField("fieldSerial", valueOrNa(data->device.serial));
+    setField("fieldFirmware", cdi_gui::i18n::valueOrNa(data->device.firmware));
+    setField("fieldSerial", cdi_gui::i18n::valueOrNa(data->device.serial));
     setField("fieldInterface", cdi_gui::i18n::busName(data->device.bus));
-    setField("fieldTransport", valueOrNa(data->transport));
-    // cdi_core exposes no power-on counter; show N/A instead of inventing one.
-    setField("fieldPowerOnCount", cdi_gui::i18n::tr(Key::NA));
-    setField("fieldPowerOnHours", QString::number(static_cast<qulonglong>(data->power_on_hours)));
-    setField("fieldPath", path);
+    setField("fieldTransport", cdi_gui::i18n::transferText(*data));
+    setField("fieldDriveLetter", cdi_gui::i18n::valueOrNa(data->drive_letter));
+    setField("fieldStandard", cdi_gui::i18n::valueOrNa(data->standard));
+    setField("fieldFeatures", cdi_gui::i18n::valueOrNa(data->features));
+    setField("fieldTotalHostReads", cdi_gui::i18n::byteCountText(data->host_reads_bytes));
+    setField("fieldTotalHostWrites", cdi_gui::i18n::byteCountText(data->host_writes_bytes));
+    setField("fieldRotationRate", cdi_gui::i18n::rotationRateText(data->rotation_rate));
+    setField("fieldPowerOnCount", cdi_gui::i18n::countText(data->power_on_count));
+    setField("fieldPowerOnHours", cdi_gui::i18n::hoursText(data->power_on_hours));
 }
 
 QTableWidget* MainWindow::createSmartTable()
@@ -509,13 +526,13 @@ void MainWindow::fillSmartTable(QTableWidget* table, const cdi::SmartData* data)
     for (int row = 0; row < rows; ++row) {
         const cdi::SmartAttribute& attr = data->attributes[static_cast<std::size_t>(row)];
 
-        auto* idItem = new QTableWidgetItem(QString::number(static_cast<int>(attr.id)));
-        auto* nameItem = new QTableWidgetItem(QString::fromStdString(attr.name));
+        auto* idItem = new QTableWidgetItem(cdi_gui::i18n::smartIdText(attr.id));
+        auto* nameItem = new QTableWidgetItem(cdi_gui::i18n::valueOrNa(attr.name));
         auto* currentItem = new QTableWidgetItem(
-            attr.normalized < 0 ? cdi_gui::i18n::tr(Key::NA) : QString::number(attr.normalized));
+            attr.normalized < 0 ? cdi_gui::i18n::naText() : QString::number(attr.normalized));
         auto* worstItem = new QTableWidgetItem(QStringLiteral("-"));
         auto* thresholdItem = new QTableWidgetItem(QStringLiteral("-"));
-        auto* rawItem = new QTableWidgetItem(rawText(attr.raw));
+        auto* rawItem = new QTableWidgetItem(cdi_gui::i18n::smartRawText(attr.raw));
         auto* statusItem = new QTableWidgetItem(cdi_gui::i18n::healthName(attr.status));
 
         worstItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));

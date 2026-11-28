@@ -21,6 +21,12 @@ std::uint32_t nvmeNamespaceId(const std::string& path);
 // IDENTIFY strings are word-swapped ASCII pairs, padded with spaces/NULs.
 std::string decodeIdentifyString(const unsigned char* data, std::size_t len);
 
+// Best-effort system information helpers used to fill SmartData's Windows-aligned fields.
+// All return 0 / empty string on failure; they never throw.
+std::uint64_t blockCapacityBytes(const std::string& devicePath);
+std::string mountPointFor(const std::string& devicePath);
+std::string pcieTransferMode(const std::string& devicePath);
+
 } // namespace detail
 } // namespace cdi
 

@@ -195,8 +195,19 @@ std::string formatJson(const std::vector<cdi::SmartData>& disks) {
                << "\",\"transport\":\"" << detail::jsonEscape(disk.transport)
                << "\",\"health\":\"" << detail::jsonEscape(healthName(disk.health))
                << "\",\"temperature_c\":" << disk.temperature_c
+               << ",\"health_percent\":" << disk.health_percent
                << ",\"power_on_hours\":" << disk.power_on_hours
-               << ",\"attributes\":[";
+               << ",\"power_on_count\":" << disk.power_on_count
+               << ",\"host_reads_bytes\":" << disk.host_reads_bytes
+               << ",\"host_writes_bytes\":" << disk.host_writes_bytes
+               << ",\"capacity_bytes\":" << disk.capacity_bytes
+               << ",\"rotation_rate\":" << disk.rotation_rate
+               << ",\"interface_name\":\"" << detail::jsonEscape(disk.interface_name)
+               << "\",\"transfer_mode\":\"" << detail::jsonEscape(disk.transfer_mode)
+               << "\",\"standard\":\"" << detail::jsonEscape(disk.standard)
+               << "\",\"features\":\"" << detail::jsonEscape(disk.features)
+               << "\",\"drive_letter\":\"" << detail::jsonEscape(disk.drive_letter)
+               << "\",\"attributes\":[";
 
         for (std::size_t attributeIndex = 0; attributeIndex < disk.attributes.size(); ++attributeIndex) {
             const cdi::SmartAttribute& attribute = disk.attributes[attributeIndex];

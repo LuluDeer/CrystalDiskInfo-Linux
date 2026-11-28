@@ -14,9 +14,12 @@
 #include <QEvent>
 #include <QSettings>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 #include <cstddef>
+#include <cstdint>
+#include <string>
 
 #include <cdi/cdi.hpp>   // only for the Health / Bus enums
 
@@ -38,8 +41,12 @@ enum class Key {
     BusSata, BusNvme, BusUsb, BusSas, BusUnknown,
     NA, NoDisks, NoDisksHint,
     LabelFirmware, LabelSerial, LabelInterface, LabelTransferMode,
-    LabelPowerOnCount, LabelPowerOnHours, LabelPath, LabelHealthStatus,
-    LabelTemperature,
+    LabelPath, LabelHealthStatus, LabelTemperature,
+    Capacity, Life, LifePercent, TotalHostReads, TotalHostWrites,
+    RotationRate, SsdText, PowerOnCount, PowerOnHours,
+    DriveLetter, Standard, Features,
+    UnitBytes, UnitKiB, UnitMiB, UnitGiB, UnitTiB, UnitPiB,
+    RpmText, HoursText, TemperatureValue,
     DetailTitle, DetailNoAttributes,
     TableId, TableAttributeName, TableCurrent, TableWorst, TableThreshold,
     TableRawValues, TableStatus, UnavailableTooltip,
@@ -104,11 +111,30 @@ inline const Entry& entry(Key key)
         { "Serial Number", u8"序列号" },                                         // LabelSerial
         { "Interface / Bus", u8"接口 / 总线" },                                  // LabelInterface
         { "Transfer Mode / Transport", u8"传输模式 / 通道" },                    // LabelTransferMode
-        { "Power On Count", u8"通电次数" },                                      // LabelPowerOnCount
-        { "Power On Hours", u8"通电时间" },                                      // LabelPowerOnHours
         { "Device Path", u8"设备路径" },                                         // LabelPath
         { "Health Status", u8"健康状态" },                                       // LabelHealthStatus
         { "Temperature", u8"温度" },                                             // LabelTemperature
+        { "Capacity", u8"容量" },                                                // Capacity
+        { "Life", u8"寿命" },                                                    // Life
+        { "%1%", u8"%1%" },                                                      // LifePercent
+        { "Total Host Reads", u8"主机总读取" },                                  // TotalHostReads
+        { "Total Host Writes", u8"主机总写入" },                                 // TotalHostWrites
+        { "Rotation Rate", u8"转速" },                                           // RotationRate
+        { "----- (SSD)", u8"----- (SSD)" },                                      // SsdText
+        { "Power On Count", u8"通电次数" },                                      // PowerOnCount
+        { "Power On Hours", u8"通电时间" },                                      // PowerOnHours
+        { "Drive Letter", u8"驱动器号" },                                        // DriveLetter
+        { "Standard", u8"标准" },                                                // Standard
+        { "Features", u8"特性" },                                                // Features
+        { "%1 B", u8"%1 B" },                                                    // UnitBytes
+        { "%1 KiB", u8"%1 KiB" },                                                // UnitKiB
+        { "%1 MiB", u8"%1 MiB" },                                                // UnitMiB
+        { "%1 GiB", u8"%1 GiB" },                                                // UnitGiB
+        { "%1 TiB", u8"%1 TiB" },                                                // UnitTiB
+        { "%1 PiB", u8"%1 PiB" },                                                // UnitPiB
+        { "%1 RPM", u8"%1 RPM" },                                                // RpmText
+        { "%1 h", u8"%1 小时" },                                                 // HoursText
+        { "%1 °C", u8"%1 °C" },                                                  // TemperatureValue
         { "Disk details - %1", u8"磁盘详情 - %1" },                              // DetailTitle
         { "No SMART attributes available", u8"没有可用的 SMART 属性" },          // DetailNoAttributes
         { "ID", u8"ID" },                                                        // TableId
@@ -216,6 +242,114 @@ inline QString tr(Key key)
 {
     const Entry& e = entry(key);
     return QString::fromUtf8(language() == Language::Chinese ? e.zh : e.en);
+}
+
+inline QString naText()
+{
+    return tr(Key::NA);
+}
+
+inline QString valueOrNa(const std::string& value)
+{
+    return value.empty() ? naText() : QString::fromUtf8(value.c_str());
+}
+
+inline QString labeledValue(Key labelKey, const QString& value)
+{
+    return tr(labelKey) + QStringLiteral(": ") + value;
+}
+
+inline QString capacityText(std::uint64_t bytes)
+{
+    if (bytes == 0)
+        return naText();
+    const double gib = static_cast<double>(bytes) / 1073741824.0;
+    return tr(Key::UnitGiB).arg(QString::number(gib, 'f', 1));
+}
+
+inline QString byteCountText(std::uint64_t bytes)
+{
+    if (bytes == 0)
+        return naText();
+
+    constexpr double kKiB = 1024.0;
+    constexpr double kMiB = kKiB * 1024.0;
+    constexpr double kGiB = kMiB * 1024.0;
+    constexpr double kTiB = kGiB * 1024.0;
+    constexpr double kPiB = kTiB * 1024.0;
+    const double value = static_cast<double>(bytes);
+
+    if (value >= kPiB)
+        return tr(Key::UnitPiB).arg(QString::number(value / kPiB, 'f', 1));
+    if (value >= kTiB)
+        return tr(Key::UnitTiB).arg(QString::number(value / kTiB, 'f', 1));
+    if (value >= kGiB)
+        return tr(Key::UnitGiB).arg(QString::number(value / kGiB, 'f', 1));
+    if (value >= kMiB)
+        return tr(Key::UnitMiB).arg(QString::number(value / kMiB, 'f', 1));
+    if (value >= kKiB)
+        return tr(Key::UnitKiB).arg(QString::number(value / kKiB, 'f', 1));
+    return tr(Key::UnitBytes).arg(QString::number(static_cast<qulonglong>(bytes)));
+}
+
+inline QString lifeText(int percent)
+{
+    if (percent < 0 || percent > 100)
+        return naText();
+    return tr(Key::LifePercent).arg(QString::number(percent));
+}
+
+inline QString rotationRateText(int rate)
+{
+    if (rate == 0)
+        return tr(Key::SsdText);
+    if (rate < 0)
+        return naText();
+    return tr(Key::RpmText).arg(QString::number(rate));
+}
+
+inline QString countText(std::uint64_t count)
+{
+    return count == 0 ? naText() : QString::number(static_cast<qulonglong>(count));
+}
+
+inline QString hoursText(std::uint64_t hours)
+{
+    return hours == 0 ? naText()
+                      : tr(Key::HoursText).arg(QString::number(static_cast<qulonglong>(hours)));
+}
+
+inline QString temperatureText(int celsius)
+{
+    if (celsius <= -273)
+        return naText();
+    return tr(Key::TemperatureValue).arg(QString::number(celsius));
+}
+
+inline QString transferText(const cdi::SmartData& data)
+{
+    QStringList parts;
+    if (!data.transfer_mode.empty())
+        parts << valueOrNa(data.transfer_mode);
+    if (!data.transport.empty())
+        parts << valueOrNa(data.transport);
+    if (parts.isEmpty())
+        return naText();
+    return parts.join(QStringLiteral(" / "));
+}
+
+inline QString smartIdText(std::uint8_t id)
+{
+    return QString::number(static_cast<int>(id), 16)
+        .toUpper()
+        .rightJustified(2, QLatin1Char('0'));
+}
+
+inline QString smartRawText(std::uint64_t raw)
+{
+    return QString::number(static_cast<qulonglong>(raw), 16)
+        .toUpper()
+        .rightJustified(16, QLatin1Char('0'));
 }
 
 inline QString healthName(cdi::Health h)

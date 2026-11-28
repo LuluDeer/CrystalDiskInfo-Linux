@@ -272,12 +272,25 @@ struct SmartAttribute {
     Health status = Health::Unknown;
 };
 
+// v0.1.7 起新增：Windows 版已有、但旧 core 未暴露的字段。
+// 所有字段都有默认值；未知时用空串或 0，GUI 显示 N/A。
 struct SmartData {
     DeviceInfo device;
     Health health = Health::Unknown;
-    int temperature_c = -273;
+    int temperature_c = -273;          // 摄氏度；-273 表示无数据
+    int health_percent = -1;           // 剩余寿命百分比（NVMe 100-percent_used）
     std::uint64_t power_on_hours = 0;
-    std::string transport;                 // "ATA/SAT" | "NVMe" | "SAT(USB)" ...
+    std::uint64_t power_on_count = 0;  // NVMe Power Cycles
+    std::uint64_t host_reads_bytes = 0;
+    std::uint64_t host_writes_bytes = 0;
+    std::uint64_t capacity_bytes = 0;  // 从 sysfs size * 512 读取
+    int rotation_rate = -1;            // 0=SSD；-1=未知；>0=RPM
+    std::string interface_name;        // "NVMe Express" / "Serial ATA"
+    std::string transfer_mode;         // 如 "PCIe 3.0 x4"；未知为空
+    std::string standard;              // 如 "NVMe Express 1.4"；未知为空
+    std::string features;              // 如 "S.M.A.R.T., TRIM"
+    std::string drive_letter;          // Linux 上对应挂载点，如 "/"
+    std::string transport;             // "ATA/SAT" | "NVMe" | "SAT(USB)" ...
     std::vector<SmartAttribute> attributes;
 };
 
@@ -301,4 +314,30 @@ Health assessHealth(const SmartData& data);
 - CMake target：`cdi_core`（STATIC 或 OBJECT），`PUBLIC` 头文件目录 `linux/core/include`。
 - CLI target：`cdi_cli`，可执行文件 `crystaldiskinfo-cli`；GUI target：`cdi_gui`，可执行文件 `crystaldiskinfo`。
 - CLI 参数：`--all`、`--disk PATH`、`--json`、`--format=table|csv|json`、`--health-only`、`--watch=SECONDS`、`--version`、`--help`。
-- JSON 输出固定为：`{"schema_version":1,"disks":[{"path","model","serial","firmware","bus","transport","health","temperature_c","power_on_hours","attributes":[{"id","name","normalized","raw","status"}]}]}`。
+- JSON 输出固定为：`{"schema_version":1,"disks":[{"path","model","serial","firmware","bus","transport","health","temperature_c","power_on_hours","power_on_count","host_reads_bytes","host_writes_bytes","capacity_bytes","rotation_rate","interface_name","transfer_mode","standard","features","drive_letter","attributes":[{"id","name","normalized","raw","status"}]}]}`。
+
+### 6.1 NVMe SMART 属性映射（对齐官方 Windows 版）
+
+NVMe 不使用 ATA 的 170/172/202 编号语义，v0.1.7 起 `parseNvmeSmartLog()` 改用官方 Windows 版同一套编号：
+
+| ID | 名称 | 来源 |
+|---|---|---|
+| 0x01 | Critical Warning | log[0] |
+| 0x02 | Composite Temperature | log[1..2] Kelvin |
+| 0x03 | Available Spare | log[3] |
+| 0x04 | Available Spare Threshold | log[4] |
+| 0x05 | Percentage Used | log[5] |
+| 0x06 | Data Units Read | log[32..39]，16 字节步长低 64 位 |
+| 0x07 | Data Units Written | log[48..55]，16 字节步长低 64 位 |
+| 0x08 | Host Read Commands | log[64..71]，16 字节步长低 64 位 |
+| 0x09 | Host Write Commands | log[80..87]，16 字节步长低 64 位 |
+| 0x0A | Controller Busy Time | log[96..103]（分钟），16 字节步长低 64 位 |
+| 0x0B | Power Cycles | log[112..119]，16 字节步长低 64 位 |
+| 0x0C | Power-On Hours | log[128..135]，16 字节步长低 64 位 |
+| 0x0D | Unsafe Shutdowns | log[144..151]，16 字节步长低 64 位 |
+| 0x0E | Media and Data Integrity Errors | log[160..167]，16 字节步长低 64 位 |
+| 0x0F | Error Information Log Entries | log[176..183]，16 字节步长低 64 位 |
+
+> 实测：NVMe 1.2+ 的这些计数器是 128-bit 字段（两个 64-bit 字），步长 16 字节；nvme-cli 2.16 在本机输出 `power_cycles=3554`、`power_on_hours=11003`、`media_errors=0`，与上述偏移一致。旧版 8 字节步长会把 Host Write Commands 误读成 Power-On Hours。
+
+`SmartData` 顶层字段：`host_reads_bytes = data_units_read × 512000`、`host_writes_bytes = data_units_written × 512000`、`power_on_count = power_cycles`、`health_percent = 100 - percentage_used`、`rotation_rate = 0`（SSD）。

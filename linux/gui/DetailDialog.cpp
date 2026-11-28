@@ -38,24 +38,6 @@ QColor statusColor(cdi::Health h)
     }
 }
 
-QString valueOrNa(const std::string& value)
-{
-    return value.empty() ? cdi_gui::i18n::tr(Key::NA) : QString::fromUtf8(value.c_str());
-}
-
-QString temperatureText(int celsius)
-{
-    if (celsius <= -273)
-        return cdi_gui::i18n::tr(Key::NA);
-    return QString::number(celsius) + QStringLiteral(" \u00b0C");
-}
-
-QString rawText(std::uint64_t raw)
-{
-    return QStringLiteral("0x") +
-           QString::number(static_cast<qulonglong>(raw), 16).toUpper().rightJustified(16, QLatin1Char('0'));
-}
-
 void applyTextColor(QLabel* label, const QColor& color)
 {
     QPalette palette = label->palette();
@@ -116,16 +98,24 @@ void DetailDialog::rebuildUi()
         form->addRow(new QLabel(cdi_gui::i18n::tr(labelKey), summary), label);
     };
 
-    addField(Key::LabelFirmware, valueOrNa(m_data.device.firmware));
-    addField(Key::LabelSerial, valueOrNa(m_data.device.serial));
+    addField(Key::Capacity, cdi_gui::i18n::capacityText(m_data.capacity_bytes));
+    addField(Key::Life, cdi_gui::i18n::lifeText(m_data.health_percent));
+    addField(Key::LabelFirmware, cdi_gui::i18n::valueOrNa(m_data.device.firmware));
+    addField(Key::LabelSerial, cdi_gui::i18n::valueOrNa(m_data.device.serial));
     addField(Key::LabelInterface, cdi_gui::i18n::busName(m_data.device.bus));
-    addField(Key::LabelTransferMode, valueOrNa(m_data.transport));
-    addField(Key::LabelPowerOnCount, cdi_gui::i18n::tr(Key::NA));   // no such field in cdi_core
-    addField(Key::LabelPowerOnHours, QString::number(static_cast<qulonglong>(m_data.power_on_hours)));
-    addField(Key::LabelPath, QString::fromStdString(m_data.device.path));
+    addField(Key::LabelTransferMode, cdi_gui::i18n::transferText(m_data));
+    addField(Key::DriveLetter, cdi_gui::i18n::valueOrNa(m_data.drive_letter));
+    addField(Key::Standard, cdi_gui::i18n::valueOrNa(m_data.standard));
+    addField(Key::Features, cdi_gui::i18n::valueOrNa(m_data.features));
+    addField(Key::TotalHostReads, cdi_gui::i18n::byteCountText(m_data.host_reads_bytes));
+    addField(Key::TotalHostWrites, cdi_gui::i18n::byteCountText(m_data.host_writes_bytes));
+    addField(Key::RotationRate, cdi_gui::i18n::rotationRateText(m_data.rotation_rate));
+    addField(Key::PowerOnCount, cdi_gui::i18n::countText(m_data.power_on_count));
+    addField(Key::PowerOnHours, cdi_gui::i18n::hoursText(m_data.power_on_hours));
+    addField(Key::LabelPath, cdi_gui::i18n::valueOrNa(m_data.device.path));
     addField(Key::LabelHealthStatus, cdi_gui::i18n::healthName(m_data.health),
              true, statusColor(m_data.health));
-    addField(Key::LabelTemperature, temperatureText(m_data.temperature_c));
+    addField(Key::LabelTemperature, cdi_gui::i18n::temperatureText(m_data.temperature_c));
 
     auto* table = new QTableWidget(this);
     table->setColumnCount(7);
@@ -165,13 +155,13 @@ void DetailDialog::rebuildUi()
         for (int row = 0; row < rows; ++row) {
             const cdi::SmartAttribute& attr = m_data.attributes[static_cast<std::size_t>(row)];
 
-            auto* idItem = new QTableWidgetItem(QString::number(static_cast<int>(attr.id)));
-            auto* nameItem = new QTableWidgetItem(QString::fromStdString(attr.name));
+            auto* idItem = new QTableWidgetItem(cdi_gui::i18n::smartIdText(attr.id));
+            auto* nameItem = new QTableWidgetItem(cdi_gui::i18n::valueOrNa(attr.name));
             auto* currentItem = new QTableWidgetItem(
-                attr.normalized < 0 ? cdi_gui::i18n::tr(Key::NA) : QString::number(attr.normalized));
+                attr.normalized < 0 ? cdi_gui::i18n::naText() : QString::number(attr.normalized));
             auto* worstItem = new QTableWidgetItem(QStringLiteral("-"));
             auto* thresholdItem = new QTableWidgetItem(QStringLiteral("-"));
-            auto* rawItem = new QTableWidgetItem(rawText(attr.raw));
+            auto* rawItem = new QTableWidgetItem(cdi_gui::i18n::smartRawText(attr.raw));
             auto* statusItem = new QTableWidgetItem(cdi_gui::i18n::healthName(attr.status));
 
             worstItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));

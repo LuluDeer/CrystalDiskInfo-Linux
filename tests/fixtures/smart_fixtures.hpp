@@ -2,12 +2,14 @@
 
 // 合成 SMART 字节流 fixtures：不依赖真实硬件、不需要 root。
 // ATA  : 512 字节 SMART values 扇区（version / 12 字节属性项 / 0xB5 签名 / checksum）。
-// NVMe : 512 字节 SMART/Health log page，使用 NVMe 1.x 标准偏移：
+// NVMe : 512 字节 SMART/Health log page，使用 NVMe 1.2+ 标准偏移：
 // byte0 critical warning；byte1-2 composite temperature(K, LE)；
 // byte3 available spare；byte4 spare threshold；byte5 percentage used；
-// bytes72-79 power cycles(LE)；bytes80-87 power on hours(LE)；
-// bytes88-95 unsafe shutdowns(LE)；bytes96-103 media errors(LE)；
-// bytes104-111 error log entries(LE)。
+// 后续 128-bit 计数器按 16 字节步长，本 fixture 仅写低 64 位（高 64 位为 0）：
+// 32 data units read；48 data units written；64 host read commands；
+// 80 host write commands；96 controller busy time；112 power cycles；
+// 128 power on hours；144 unsafe shutdowns；160 media errors；
+// 176 error log entries。
 
 #include <array>
 #include <cstdint>
@@ -23,12 +25,24 @@ struct AtaAttributeInput {
     std::uint64_t raw;
 };
 
+// Field order of the original five members is preserved so existing
+// aggregate-initialization call sites keep working.
 struct NvmeLogInput {
     std::uint8_t critical_warning = 0;
     std::uint16_t temperature_k = 0;      // 开尔文
     std::uint64_t power_on_hours = 0;
     std::uint64_t media_errors = 0;
     std::uint64_t error_log_entries = 0;
+    std::uint8_t available_spare = 100;
+    std::uint8_t spare_threshold = 10;
+    std::uint8_t percentage_used = 0;
+    std::uint64_t power_cycles = 0;
+    std::uint64_t unsafe_shutdowns = 0;
+    std::uint64_t data_units_read = 0;
+    std::uint64_t data_units_written = 0;
+    std::uint64_t host_read_commands = 0;
+    std::uint64_t host_write_commands = 0;
+    std::uint64_t controller_busy_time = 0;
 };
 
 inline void writeLe(std::uint8_t* dst, std::uint64_t value, int bytes) {
@@ -74,25 +88,36 @@ inline Sector buildNvmeLog(const NvmeLogInput& in) {
     Sector log{};
     log[0] = in.critical_warning;
     writeLe(log.data() + 1, in.temperature_k, 2);
-    log[3] = 100;  // available spare
-    log[4] = 10;   // spare threshold
-    log[5] = 0;    // percentage used
-    writeLe(log.data() + 72, 0, 8);                  // power cycles
-    writeLe(log.data() + 80, in.power_on_hours, 8);  // power on hours
-    writeLe(log.data() + 88, 0, 8);                  // unsafe shutdowns
-    writeLe(log.data() + 96, in.media_errors, 8);    // media errors
-    writeLe(log.data() + 104, in.error_log_entries, 8); // error log entries
+    log[3] = in.available_spare;
+    log[4] = in.spare_threshold;
+    log[5] = in.percentage_used;
+    // NVMe 1.2+ counters are 128-bit with 16-byte stride; write low 64 bits only.
+    writeLe(log.data() + 32, in.data_units_read, 8);
+    writeLe(log.data() + 48, in.data_units_written, 8);
+    writeLe(log.data() + 64, in.host_read_commands, 8);
+    writeLe(log.data() + 80, in.host_write_commands, 8);
+    writeLe(log.data() + 96, in.controller_busy_time, 8);
+    writeLe(log.data() + 112, in.power_cycles, 8);
+    writeLe(log.data() + 128, in.power_on_hours, 8);
+    writeLe(log.data() + 144, in.unsafe_shutdowns, 8);
+    writeLe(log.data() + 160, in.media_errors, 8);
+    writeLe(log.data() + 176, in.error_log_entries, 8);
     return log;
 }
 
+// Backward-compatible convenience overload.
 inline Sector buildNvmeLog(std::uint8_t critical_warning,
                            std::uint16_t temperature_k,
                            std::uint64_t power_on_hours,
                            std::uint64_t media_errors = 0,
                            std::uint64_t error_log_entries = 0) {
-    return buildNvmeLog(NvmeLogInput{critical_warning, temperature_k,
-                                     power_on_hours, media_errors,
-                                     error_log_entries});
+    NvmeLogInput in;
+    in.critical_warning = critical_warning;
+    in.temperature_k = temperature_k;
+    in.power_on_hours = power_on_hours;
+    in.media_errors = media_errors;
+    in.error_log_entries = error_log_entries;
+    return buildNvmeLog(in);
 }
 
 } // namespace cdi_fixtures

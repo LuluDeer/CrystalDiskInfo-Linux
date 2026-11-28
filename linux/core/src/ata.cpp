@@ -99,6 +99,9 @@ std::optional<SmartData> readAtaSmart(const DeviceInfo& dev) {
     SmartData data;
     data.device = dev;
     data.transport = (dev.bus == Bus::Usb) ? "SAT(USB)" : "ATA/SAT";
+    data.interface_name = "Serial ATA";
+    data.capacity_bytes = detail::blockCapacityBytes(dev.path);
+    data.drive_letter = detail::mountPointFor(dev.path);
 
     // IDENTIFY is best effort; non-empty sysfs values in dev take precedence.
     struct hd_driveid identify {};
@@ -111,6 +114,15 @@ std::optional<SmartData> readAtaSmart(const DeviceInfo& dev) {
         }
         if (data.device.firmware.empty()) {
             data.device.firmware = detail::decodeIdentifyString(identify.fw_rev, sizeof(identify.fw_rev));
+        }
+        // IDENTIFY word 217 = rotation rate: 1 => SSD(0), 2..0xFDFF => RPM,
+        // 0 / 0xFFFF / reserved => unknown (-1).
+        const std::uint16_t rotation = detail::readLe16(
+            reinterpret_cast<const std::uint8_t*>(&identify) + 217 * 2);
+        if (rotation == 0x0001u) {
+            data.rotation_rate = 0;
+        } else if (rotation >= 0x0002u && rotation <= 0xFDFFu) {
+            data.rotation_rate = static_cast<int>(rotation);
         }
     }
 
