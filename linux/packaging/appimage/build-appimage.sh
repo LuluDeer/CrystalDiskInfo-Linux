@@ -232,7 +232,7 @@ else
         find /usr/lib/aarch64-linux-gnu -maxdepth 1 -name 'libQt6*.so*' \
             -exec cp -P {} "${APPDIR}/usr/lib/" \;
     fi
-    patchelf --set-rpath '$ORIGIN/../lib' "${APPDIR}/usr/bin/crystaldiskinfo"
+    patchelf --set-rpath "$(printf "\\x24ORIGIN/../lib")" "${APPDIR}/usr/bin/crystaldiskinfo"
 fi
 
 tar -cJf "${OUTPUT_DIR}/crystaldiskinfo-${ARCH}-${FLAVOR}.tar.xz" \
