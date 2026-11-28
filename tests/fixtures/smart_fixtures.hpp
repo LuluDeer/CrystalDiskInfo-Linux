@@ -2,7 +2,12 @@
 
 // 合成 SMART 字节流 fixtures：不依赖真实硬件、不需要 root。
 // ATA  : 512 字节 SMART values 扇区（version / 12 字节属性项 / 0xB5 签名 / checksum）。
-// NVMe : 512 字节 SMART/Health log page（critical warning / 温度 / POH / media errors / error log entries）。
+// NVMe : 512 字节 SMART/Health log page，使用 NVMe 1.x 标准偏移：
+// byte0 critical warning；byte1-2 composite temperature(K, LE)；
+// byte3 available spare；byte4 spare threshold；byte5 percentage used；
+// bytes72-79 power cycles(LE)；bytes80-87 power on hours(LE)；
+// bytes88-95 unsafe shutdowns(LE)；bytes96-103 media errors(LE)；
+// bytes104-111 error log entries(LE)。
 
 #include <array>
 #include <cstdint>
@@ -64,17 +69,19 @@ inline Sector buildAtaSector(std::initializer_list<AtaAttributeInput> attrs,
     return sector;
 }
 
-// 构造 512 字节 NVMe SMART/Health Information log page。
-// 布局：byte0 critical warning；byte1-2 temperature(K, LE)；
-// bytes56-63 power_on_hours(LE)；bytes72-79 media_errors(LE)；
-// bytes80-87 error_log_entries(LE)。
+// 构造 512 字节 NVMe SMART/Health Information log page（标准偏移）。
 inline Sector buildNvmeLog(const NvmeLogInput& in) {
     Sector log{};
     log[0] = in.critical_warning;
     writeLe(log.data() + 1, in.temperature_k, 2);
-    writeLe(log.data() + 56, in.power_on_hours, 8);
-    writeLe(log.data() + 72, in.media_errors, 8);
-    writeLe(log.data() + 80, in.error_log_entries, 8);
+    log[3] = 100;  // available spare
+    log[4] = 10;   // spare threshold
+    log[5] = 0;    // percentage used
+    writeLe(log.data() + 72, 0, 8);                  // power cycles
+    writeLe(log.data() + 80, in.power_on_hours, 8);  // power on hours
+    writeLe(log.data() + 88, 0, 8);                  // unsafe shutdowns
+    writeLe(log.data() + 96, in.media_errors, 8);    // media errors
+    writeLe(log.data() + 104, in.error_log_entries, 8); // error log entries
     return log;
 }
 

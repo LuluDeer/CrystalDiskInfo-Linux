@@ -48,10 +48,17 @@ bool adminCommand(int fd, struct nvme_admin_cmd& cmd) {
     return ::ioctl(fd, NVME_IOCTL_ADMIN_CMD, &cmd) == 0;
 }
 
-std::uint64_t le64Or(const std::uint8_t* p, std::size_t primary, std::size_t fallback) {
-    const std::uint64_t v = detail::readLe64(p + primary);
-    return (v != 0) ? v : detail::readLe64(p + fallback);
-}
+// NVMe SMART/Health Information Log Page (LID 0x02) standard offsets.
+constexpr std::size_t kCriticalWarningOffset = 0;
+constexpr std::size_t kCompositeTempOffset = 1;
+constexpr std::size_t kAvailableSpareOffset = 3;
+constexpr std::size_t kSpareThresholdOffset = 4;
+constexpr std::size_t kPercentageUsedOffset = 5;
+constexpr std::size_t kPowerCyclesOffset = 72;
+constexpr std::size_t kPowerOnHoursOffset = 80;
+constexpr std::size_t kUnsafeShutdownsOffset = 88;
+constexpr std::size_t kMediaErrorsOffset = 96;
+constexpr std::size_t kErrorLogEntriesOffset = 104;
 
 } // namespace
 
@@ -62,48 +69,61 @@ SmartData parseNvmeSmartLog(const std::uint8_t* log512) {
     }
     data.transport = "NVMe";
 
-    const std::uint8_t criticalWarning = log512[0];
-    const std::uint16_t compositeK = detail::readLe16(log512 + 1);
-    if (compositeK > 0) {
+    const std::uint8_t criticalWarning = log512[kCriticalWarningOffset];
+    const std::uint16_t compositeK = detail::readLe16(log512 + kCompositeTempOffset);
+    // SMART temperatures are Kelvin in a narrow real-world range. Reject
+    // garbage bytes so corrupted/log-mismatch data never becomes "63945 C".
+    if (compositeK >= 200 && compositeK <= 500) {
         data.temperature_c = static_cast<int>(compositeK) - 273;
     }
 
-    const std::uint8_t availableSpare = log512[4];
-    const std::uint8_t spareThreshold = log512[5];
-    const std::uint8_t percentageUsed = log512[6];
+    const std::uint8_t availableSpare = log512[kAvailableSpareOffset];
+    const std::uint8_t spareThreshold = log512[kSpareThresholdOffset];
+    const std::uint8_t percentageUsed = log512[kPercentageUsedOffset];
 
-    // Task-specified offsets first; standard NVMe 1.x offsets as fallback so
-    // real hardware (where the task-specified bytes are zero) still works.
-    const std::uint64_t powerOnHours = le64Or(log512, 56, 128);
-    const std::uint64_t mediaErrors = le64Or(log512, 72, 160);
-    const std::uint64_t errorLogEntries = le64Or(log512, 80, 176);
-    const std::uint64_t powerCycles = detail::readLe64(log512 + 112);
-    const std::uint64_t unsafeShutdowns = detail::readLe64(log512 + 144);
+    const std::uint64_t powerCycles = detail::readLe64(log512 + kPowerCyclesOffset);
+    const std::uint64_t powerOnHours = detail::readLe64(log512 + kPowerOnHoursOffset);
+    const std::uint64_t unsafeShutdowns = detail::readLe64(log512 + kUnsafeShutdownsOffset);
+    const std::uint64_t mediaErrors = detail::readLe64(log512 + kMediaErrorsOffset);
+    const std::uint64_t errorLogEntries = detail::readLe64(log512 + kErrorLogEntriesOffset);
 
     data.power_on_hours = powerOnHours;
 
     const int remaining = (percentageUsed >= 100) ? 0 : (100 - static_cast<int>(percentageUsed));
+    const Health spareHealth = (availableSpare == 0 || availableSpare < spareThreshold)
+                                 ? Health::Bad : Health::Good;
+    const Health lifeHealth = (remaining <= 0) ? Health::Bad
+                              : (remaining <= 15) ? Health::Caution : Health::Good;
 
-    auto add = [&data](std::uint8_t id, const char* name, int normalized, std::uint64_t raw) {
+    auto add = [&data](std::uint8_t id, const char* name, int normalized,
+                       std::uint64_t raw, Health status) {
         SmartAttribute a;
         a.id = id;
         a.name = name;
         a.normalized = normalized;
         a.raw = raw;
+        a.status = status;
         data.attributes.push_back(std::move(a));
     };
 
-    add(1,   "NVMe Critical Warning", criticalWarning ? 0 : 100, criticalWarning);
-    add(5,   "NVMe Media Errors", mediaErrors ? 0 : 100, mediaErrors);
-    add(9,   "NVMe Power-On Hours", -1, powerOnHours);
-    add(12,  "NVMe Power Cycles", -1, powerCycles);
-    add(170, "NVMe Available Spare", static_cast<int>(availableSpare), availableSpare);
-    add(171, "NVMe Available Spare Threshold", static_cast<int>(spareThreshold), spareThreshold);
-    add(172, "NVMe Life Remaining", remaining, percentageUsed);
-    add(173, "NVMe Unsafe Shutdowns", -1, unsafeShutdowns);
-    add(174, "NVMe Error Log Entries", -1, errorLogEntries);
-    add(177, "NVMe Composite Temperature (K)", -1, compositeK);
-    add(202, "NVMe Percentage Used", remaining, percentageUsed);
+    add(1,   "NVMe Critical Warning", criticalWarning ? 0 : 100,
+        criticalWarning, criticalWarning ? Health::Bad : Health::Good);
+    add(5,   "NVMe Media Errors", mediaErrors ? 0 : 100,
+        mediaErrors, mediaErrors ? Health::Bad : Health::Good);
+    add(9,   "NVMe Power-On Hours", -1, powerOnHours, Health::Unknown);
+    add(12,  "NVMe Power Cycles", -1, powerCycles, Health::Unknown);
+    add(170, "NVMe Available Spare", static_cast<int>(availableSpare),
+        availableSpare, spareHealth);
+    // The threshold value is information, not a health measurement. Keep it
+    // normalized=-1 so generic threshold logic cannot misreport it as Bad.
+    add(171, "NVMe Available Spare Threshold", -1, spareThreshold, Health::Unknown);
+    add(172, "NVMe Life Remaining", remaining, percentageUsed, lifeHealth);
+    add(173, "NVMe Unsafe Shutdowns", -1, unsafeShutdowns,
+        unsafeShutdowns ? Health::Caution : Health::Good);
+    add(174, "NVMe Error Log Entries", -1, errorLogEntries,
+        errorLogEntries ? Health::Caution : Health::Good);
+    add(177, "NVMe Composite Temperature (K)", -1, compositeK, Health::Unknown);
+    add(202, "NVMe Percentage Used", remaining, percentageUsed, lifeHealth);
 
     data.health = assessHealth(data);
     return data;
@@ -143,30 +163,13 @@ std::optional<SmartData> readNvmeSmart(const DeviceInfo& dev) {
         }
     }
 
-    // The kernel requires CAP_SYS_ADMIN for controller-level admin commands.
-    // That capability is often unavailable to normal users even with
-    // CAP_SYS_RAWIO.  On a namespace device, Get Log Page can be issued through
-    // NVME_IOCTL_IO_CMD instead, which the kernel permits for unprivileged
-    // read-only pass-through when the command effects are non-intrusive.
+    // Get Log Page is an admin command (I/O opcode 0x02 is READ, not log page).
+    // Do NOT issue this through NVME_IOCTL_IO_CMD: that would read user data.
     alignas(4096) std::array<std::uint8_t, kSmartLogSize> log {};
     bool smartOk = false;
-
-    int logFd = ::open(dev.path.c_str(), O_RDONLY | O_CLOEXEC);
-    if (logFd >= 0 && dev.path.rfind("/dev/nvme", 0) == 0) {
-        struct nvme_passthru_cmd cmd {};
-        cmd.opcode = 0x02;         // Get Log Page
-        cmd.nsid = detail::nvmeNamespaceId(dev.path);
-        cmd.cdw10 = 0x02u | (127u << 16); // LID 0x02, NUMD 127 -> 512 bytes
-        cmd.addr = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(log.data()));
-        cmd.data_len = static_cast<std::uint32_t>(log.size());
-        cmd.timeout_ms = 5000;
-        smartOk = ::ioctl(logFd, NVME_IOCTL_IO_CMD, &cmd) == 0;
-        ::close(logFd);
-    }
-
-    if (!smartOk) {
+    {
         struct nvme_admin_cmd cmd {};
-        cmd.opcode = 0x02;         // Get Log Page
+        cmd.opcode = 0x02;         // Get Log Page (admin opcode)
         cmd.nsid = 0xFFFFFFFFu;    // controller-level log
         cmd.cdw10 = 0x02u | (127u << 16); // LID 0x02, NUMD 127 -> 512 bytes
         cmd.addr = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(log.data()));
