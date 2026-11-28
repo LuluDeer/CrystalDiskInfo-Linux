@@ -46,7 +46,7 @@ cmake --build build-gui -j
 | 静态 CLI ELF | x86_64 / aarch64 / armv7 / i686 | musl，内核 ≥ 2.6.39 |
 | `.deb` | amd64 / arm64 / armhf / i386 / riscv64 | 见 [docs/COMPATIBILITY.md](./docs/COMPATIBILITY.md) |
 | GUI AppImage（Qt 5） | x86_64 / arm64 | glibc ≥ 2.17 |
-| GUI AppImage（Qt 6） | x86_64 / arm64 | glibc ≥ 2.31 |
+| GUI AppImage（Qt 6） | x86_64 / arm64 | glibc ≥ 2.35 |
 
 安装与打包细节：[docs/INSTALL.md](./docs/INSTALL.md)、[docs/PACKAGING.md](./docs/PACKAGING.md)。
 

@@ -10,7 +10,7 @@ Usage: build-appimage.sh <qt5-compat|qt6-modern> <x86_64|arm64> [output-dir]
   output-dir  relative to the repository root (default: dist)
 
 The script:
-  1. starts a glibc-baseline container (2.17 for Qt5, 2.31 for Qt6),
+  1. starts a glibc-baseline container (2.17 for Qt5, 2.35 for Qt6),
   2. installs a C++ toolchain, CMake and Qt via aqtinstall,
   3. builds cdi_gui with only QtCore/QtGui/QtWidgets,
   4. runs linuxdeploy + linuxdeploy-plugin-qt,
@@ -41,7 +41,7 @@ case "${flavor}" in
         ;;
     qt6-modern)
         qt_version="6.6.3"
-        base_image="${QT6_IMAGE:-debian:11-slim}"
+        base_image="${QT6_IMAGE:-ubuntu:22.04}"
         ;;
     *)
         echo "error: unsupported flavor '${flavor}'" >&2
@@ -58,7 +58,7 @@ case "${arch}" in
         if [[ "${flavor}" == "qt5-compat" ]]; then
             base_image="${QT5_IMAGE:-quay.io/pypa/manylinux2014_x86_64}"
         else
-            base_image="${QT6_IMAGE:-debian:11-slim}"
+            base_image="${QT6_IMAGE:-ubuntu:22.04}"
         fi
         ;;
     arm64)
@@ -68,7 +68,7 @@ case "${arch}" in
         if [[ "${flavor}" == "qt5-compat" ]]; then
             base_image="${QT5_IMAGE:-quay.io/pypa/manylinux2014_aarch64}"
         else
-            base_image="${QT6_IMAGE:-debian:11-slim}"
+            base_image="${QT6_IMAGE:-ubuntu:22.04}"
         fi
         ;;
     *)
@@ -130,8 +130,14 @@ fi
 "${PYTHON_BIN}" -m pip install --upgrade cmake ninja aqtinstall
 
 rm -rf /opt/qt
-"${PYTHON_BIN}" -m aqt install-qt linux desktop "${QT_VERSION}" "${AQT_ARCH}" \
-    -m qtbase -O /opt/qt
+# Qt 5 bundles qtbase in the main archive; Qt 6 exposes it as a module.
+if [ "${FLAVOR}" = "qt6-modern" ]; then
+    "${PYTHON_BIN}" -m aqt install-qt linux desktop "${QT_VERSION}" "${AQT_ARCH}" \
+        -m qtbase -O /opt/qt
+else
+    "${PYTHON_BIN}" -m aqt install-qt linux desktop "${QT_VERSION}" "${AQT_ARCH}" \
+        -O /opt/qt
+fi
 
 QT_ROOT="/opt/qt/${QT_VERSION}/${AQT_ARCH}"
 test -x "${QT_ROOT}/bin/qmake"

@@ -115,7 +115,7 @@ jobs:
             alpine:3.20 \
             sh -lc '
           set -euxo pipefail
-          apk add --no-cache build-base cmake
+          apk add --no-cache build-base cmake linux-headers
           cmake -S . -B build-static \
             -DCMAKE_BUILD_TYPE=Release \
             -DCDI_BUILD_CLI=ON \

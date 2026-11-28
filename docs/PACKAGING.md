@@ -88,7 +88,7 @@ crystaldiskinfo-arm64-qt6.AppImage
 crystaldiskinfo-arm64-qt6.tar.xz
 ```
 
-Qt5 兼容档使用 glibc 2.17 容器和 Qt 5.15.2；Qt6 现代档使用 glibc 2.31 容器（Debian 11）和 Qt 6.6.3。两者都通过 `aqtinstall` 安装 Qt，用 `linuxdeploy` + `linuxdeploy-plugin-qt` 生成 AppImage，再从 AppDir 打包 `.tar.xz` 兜底包。容器镜像和 Qt 版本集中在 `linux/packaging/appimage/appimage.yml`。
+Qt5 兼容档使用 glibc 2.17 容器和 Qt 5.15.2；Qt6 现代档使用 glibc 2.35 容器（Ubuntu 22.04）和 Qt 6.6.3。两者都通过 `aqtinstall` 安装 Qt，用 `linuxdeploy` + `linuxdeploy-plugin-qt` 生成 AppImage，再从 AppDir 打包 `.tar.xz` 兜底包。容器镜像和 Qt 版本集中在 `linux/packaging/appimage/appimage.yml`。
 
 ## CI 发布流程
 

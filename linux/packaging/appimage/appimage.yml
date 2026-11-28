@@ -21,10 +21,10 @@ profiles:
     qt_major: 6
     qt_version: "6.6.3"
     aqt_modules: [qtbase]
-    glibc_baseline: "2.31"
+    glibc_baseline: "2.35"
     containers:
-      x86_64: debian:11-slim
-      arm64: debian:11-slim
+      x86_64: ubuntu:22.04
+      arm64: ubuntu:22.04
     qt_linked_modules: [QtCore, QtGui, QtWidgets]
     notes:
       - "Modern Qt 6 Widgets build for current distributions."
