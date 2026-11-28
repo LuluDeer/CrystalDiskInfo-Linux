@@ -341,11 +341,6 @@ QWidget* MainWindow::createSummaryPanel()
     healthValue->setFont(biggerFont(10, true));
     left->addWidget(healthValue);
 
-    auto* lifeValue = new QLabel(panel);
-    lifeValue->setObjectName(QStringLiteral("lifeValue"));
-    lifeValue->setFont(biggerFont(2, true));
-    left->addWidget(lifeValue);
-
     left->addStretch(1);
 
     auto* temperatureTitle = new QLabel(cdi_gui::i18n::tr(Key::LabelTemperature), panel);
@@ -401,12 +396,15 @@ void MainWindow::fillSummary(QWidget* panel, const cdi::SmartData* data)
 {
     auto* model = panel->findChild<QLabel*>(QStringLiteral("modelLabel"));
     auto* health = panel->findChild<QLabel*>(QStringLiteral("healthValue"));
-    auto* life = panel->findChild<QLabel*>(QStringLiteral("lifeValue"));
     auto* temperature = panel->findChild<QLabel*>(QStringLiteral("temperatureValue"));
 
     const auto setField = [panel](const char* name, const QString& text) {
         if (auto* label = panel->findChild<QLabel*>(QString::fromLatin1(name)))
             label->setText(text);
+    };
+    const auto setFieldTooltip = [panel](const char* name, const QString& text) {
+        if (auto* label = panel->findChild<QLabel*>(QString::fromLatin1(name)))
+            label->setToolTip(text);
     };
 
     const QString na = cdi_gui::i18n::naText();
@@ -428,25 +426,24 @@ void MainWindow::fillSummary(QWidget* panel, const cdi::SmartData* data)
     if (!data) {
         model->setText(cdi_gui::i18n::tr(Key::NoDisks));
         model->setToolTip(cdi_gui::i18n::tr(Key::NoDisksHint).arg(QCoreApplication::applicationFilePath()));
-        health->setText(cdi_gui::i18n::tr(Key::HealthUnknown));
+        health->setText(cdi_gui::i18n::healthLifeText(cdi::Health::Unknown, -1));
         applyTextColor(health, healthColor(cdi::Health::Unknown));
-        life->setText(cdi_gui::i18n::labeledValue(Key::Life, na));
         temperature->setText(na);
         applyTextColor(temperature, healthColor(cdi::Health::Unknown));
         resetFields();
+        setFieldTooltip("fieldTotalHostReads", QString());
+        setFieldTooltip("fieldTotalHostWrites", QString());
         return;
     }
 
     const QString modelName = cdi_gui::i18n::valueOrNa(data->device.model);
     const QString capacity = cdi_gui::i18n::capacityText(data->capacity_bytes);
     model->setText(capacity == na ? modelName : modelName + QStringLiteral(" : ") + capacity);
-    model->setToolTip(QString::fromStdString(data->device.path));
+    model->setToolTip(QString::fromStdString(data->device.path) + QStringLiteral("\n") +
+                      cdi_gui::i18n::exactBytesText(data->capacity_bytes));
 
-    health->setText(cdi_gui::i18n::healthName(data->health));
+    health->setText(cdi_gui::i18n::healthLifeText(data->health, data->health_percent));
     applyTextColor(health, healthColor(data->health));
-    life->setText(cdi_gui::i18n::labeledValue(
-        Key::Life, cdi_gui::i18n::lifeText(data->health_percent)));
-
     temperature->setText(cdi_gui::i18n::temperatureText(data->temperature_c));
     applyTextColor(temperature, data->temperature_c <= -273
                                     ? healthColor(cdi::Health::Unknown)
@@ -454,13 +451,19 @@ void MainWindow::fillSummary(QWidget* panel, const cdi::SmartData* data)
 
     setField("fieldFirmware", cdi_gui::i18n::valueOrNa(data->device.firmware));
     setField("fieldSerial", cdi_gui::i18n::valueOrNa(data->device.serial));
-    setField("fieldInterface", cdi_gui::i18n::busName(data->device.bus));
+    setField("fieldInterface", cdi_gui::i18n::interfaceText(*data));
     setField("fieldTransport", cdi_gui::i18n::transferText(*data));
     setField("fieldDriveLetter", cdi_gui::i18n::valueOrNa(data->drive_letter));
     setField("fieldStandard", cdi_gui::i18n::valueOrNa(data->standard));
     setField("fieldFeatures", cdi_gui::i18n::valueOrNa(data->features));
     setField("fieldTotalHostReads", cdi_gui::i18n::byteCountText(data->host_reads_bytes));
     setField("fieldTotalHostWrites", cdi_gui::i18n::byteCountText(data->host_writes_bytes));
+    setFieldTooltip("fieldTotalHostReads", data->host_reads_bytes == 0
+                                               ? QString()
+                                               : cdi_gui::i18n::exactBytesText(data->host_reads_bytes));
+    setFieldTooltip("fieldTotalHostWrites", data->host_writes_bytes == 0
+                                                ? QString()
+                                                : cdi_gui::i18n::exactBytesText(data->host_writes_bytes));
     setField("fieldRotationRate", cdi_gui::i18n::rotationRateText(data->rotation_rate));
     setField("fieldPowerOnCount", cdi_gui::i18n::countText(data->power_on_count));
     setField("fieldPowerOnHours", cdi_gui::i18n::hoursText(data->power_on_hours));
@@ -469,19 +472,23 @@ void MainWindow::fillSummary(QWidget* panel, const cdi::SmartData* data)
 QTableWidget* MainWindow::createSmartTable()
 {
     auto* table = new QTableWidget;
-    table->setColumnCount(7);
+    const int index = currentIndex();
+    const bool nvme = index >= 0 &&
+        m_devices[static_cast<std::size_t>(index)].device.bus == cdi::Bus::Nvme;
+    table->setColumnCount(nvme ? 3 : 7);
 
     QStringList headers;
     headers << cdi_gui::i18n::tr(Key::TableId)
-            << cdi_gui::i18n::tr(Key::TableAttributeName)
-            << cdi_gui::i18n::tr(Key::TableCurrent)
-            << cdi_gui::i18n::tr(Key::TableWorst)
-            << cdi_gui::i18n::tr(Key::TableThreshold)
-            << cdi_gui::i18n::tr(Key::TableRawValues)
-            << cdi_gui::i18n::tr(Key::TableStatus);
+            << cdi_gui::i18n::tr(Key::TableAttributeName);
+    if (!nvme) {
+        headers << cdi_gui::i18n::tr(Key::TableCurrent)
+                << cdi_gui::i18n::tr(Key::TableWorst)
+                << cdi_gui::i18n::tr(Key::TableThreshold);
+    }
+    headers << cdi_gui::i18n::tr(Key::TableRawValues);
+    if (!nvme)
+        headers << cdi_gui::i18n::tr(Key::TableStatus);
     table->setHorizontalHeaderLabels(headers);
-    table->horizontalHeaderItem(3)->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
-    table->horizontalHeaderItem(4)->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
 
     table->verticalHeader()->setVisible(false);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -491,12 +498,19 @@ QTableWidget* MainWindow::createSmartTable()
     table->horizontalHeader()->setHighlightSections(false);
     table->horizontalHeader()->setMinimumSectionSize(56);
     table->setColumnWidth(0, 58);
-    table->setColumnWidth(2, 86);
-    table->setColumnWidth(3, 78);
-    table->setColumnWidth(4, 86);
-    table->setColumnWidth(5, 180);
-    table->setColumnWidth(6, 100);
     table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+
+    if (nvme) {
+        table->setColumnWidth(2, 220);
+    } else {
+        table->horizontalHeaderItem(3)->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
+        table->horizontalHeaderItem(4)->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
+        table->setColumnWidth(2, 86);
+        table->setColumnWidth(3, 78);
+        table->setColumnWidth(4, 86);
+        table->setColumnWidth(5, 180);
+        table->setColumnWidth(6, 100);
+    }
 
     connect(table, &QTableWidget::cellDoubleClicked, this, &MainWindow::openDetails);
     return table;
@@ -507,9 +521,13 @@ void MainWindow::fillSmartTable(QTableWidget* table, const cdi::SmartData* data)
     if (!table)
         return;
 
+    const bool nvme = data && data->device.bus == cdi::Bus::Nvme;
+    const int columns = nvme ? 3 : 7;
+
+    table->clearSpans();
     if (!data || data->attributes.empty()) {
         table->setRowCount(1);
-        table->setSpan(0, 0, 1, 7);
+        table->setSpan(0, 0, 1, columns);
         const QString hint = data
             ? cdi_gui::i18n::tr(Key::DetailNoAttributes)
             : cdi_gui::i18n::tr(Key::NoDisksHint).arg(QCoreApplication::applicationFilePath());
@@ -527,23 +545,29 @@ void MainWindow::fillSmartTable(QTableWidget* table, const cdi::SmartData* data)
         const cdi::SmartAttribute& attr = data->attributes[static_cast<std::size_t>(row)];
 
         auto* idItem = new QTableWidgetItem(cdi_gui::i18n::smartIdText(attr.id));
-        auto* nameItem = new QTableWidgetItem(cdi_gui::i18n::valueOrNa(attr.name));
+        auto* nameItem = new QTableWidgetItem(cdi_gui::i18n::smartAttributeName(attr, nvme));
+        auto* rawItem = new QTableWidgetItem(cdi_gui::i18n::smartRawText(attr.raw));
+        idItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
+        rawItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
+
+        table->setItem(row, 0, idItem);
+        table->setItem(row, 1, nameItem);
+        if (nvme) {
+            table->setItem(row, 2, rawItem);
+            continue;
+        }
+
         auto* currentItem = new QTableWidgetItem(
             attr.normalized < 0 ? cdi_gui::i18n::naText() : QString::number(attr.normalized));
         auto* worstItem = new QTableWidgetItem(QStringLiteral("-"));
         auto* thresholdItem = new QTableWidgetItem(QStringLiteral("-"));
-        auto* rawItem = new QTableWidgetItem(cdi_gui::i18n::smartRawText(attr.raw));
         auto* statusItem = new QTableWidgetItem(cdi_gui::i18n::healthName(attr.status));
 
         worstItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
         thresholdItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
-        idItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
         currentItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
-        rawItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
         statusItem->setForeground(QBrush(healthColor(attr.status)));
 
-        table->setItem(row, 0, idItem);
-        table->setItem(row, 1, nameItem);
         table->setItem(row, 2, currentItem);
         table->setItem(row, 3, worstItem);
         table->setItem(row, 4, thresholdItem);

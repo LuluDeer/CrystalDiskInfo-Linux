@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <string>
 
-#include <cdi/cdi.hpp>   // only for the Health / Bus enums
+#include <cdi/cdi.hpp>   // core data types (Health / Bus / SmartData)
 
 #include "qt_compat.hpp"
 
@@ -45,11 +45,17 @@ enum class Key {
     Capacity, Life, LifePercent, TotalHostReads, TotalHostWrites,
     RotationRate, SsdText, PowerOnCount, PowerOnHours,
     DriveLetter, Standard, Features,
-    UnitBytes, UnitKiB, UnitMiB, UnitGiB, UnitTiB, UnitPiB,
+    UnitGB, ExactBytes,
     RpmText, HoursText, TemperatureValue,
     DetailTitle, DetailNoAttributes,
     TableId, TableAttributeName, TableCurrent, TableWorst, TableThreshold,
-    TableRawValues, TableStatus, UnavailableTooltip,
+    TableRawValues, TableStatus,
+    NvmeCriticalWarning, NvmeCompositeTemperature, NvmeAvailableSpare,
+    NvmeAvailableSpareThreshold, NvmePercentageUsed, NvmeDataUnitsRead,
+    NvmeDataUnitsWritten, NvmeHostReadCommands, NvmeHostWriteCommands,
+    NvmeControllerBusyTime, NvmePowerCycles, NvmePowerOnHours,
+    NvmeUnsafeShutdowns, NvmeMediaDataIntegrityErrors, NvmeErrorLogEntries,
+    UnavailableTooltip,
     SettingsTitle, LabelRefreshInterval, LabelTheme, LabelLanguage,
     SettingsNote, StyleFusion, StyleSystem, BtnOk, BtnCancel,
     AboutTitle, AboutText,
@@ -110,7 +116,7 @@ inline const Entry& entry(Key key)
         { "Firmware", u8"固件版本" },                                            // LabelFirmware
         { "Serial Number", u8"序列号" },                                         // LabelSerial
         { "Interface / Bus", u8"接口 / 总线" },                                  // LabelInterface
-        { "Transfer Mode / Transport", u8"传输模式 / 通道" },                    // LabelTransferMode
+        { "Transfer Mode", u8"传输模式" },                                        // LabelTransferMode
         { "Device Path", u8"设备路径" },                                         // LabelPath
         { "Health Status", u8"健康状态" },                                       // LabelHealthStatus
         { "Temperature", u8"温度" },                                             // LabelTemperature
@@ -126,12 +132,8 @@ inline const Entry& entry(Key key)
         { "Drive Letter", u8"驱动器号" },                                        // DriveLetter
         { "Standard", u8"标准" },                                                // Standard
         { "Features", u8"特性" },                                                // Features
-        { "%1 B", u8"%1 B" },                                                    // UnitBytes
-        { "%1 KiB", u8"%1 KiB" },                                                // UnitKiB
-        { "%1 MiB", u8"%1 MiB" },                                                // UnitMiB
-        { "%1 GiB", u8"%1 GiB" },                                                // UnitGiB
-        { "%1 TiB", u8"%1 TiB" },                                                // UnitTiB
-        { "%1 PiB", u8"%1 PiB" },                                                // UnitPiB
+        { "%1 GB", u8"%1 GB" },                                                  // UnitGB
+        { "%1 bytes", u8"%1 字节" },                                             // ExactBytes
         { "%1 RPM", u8"%1 RPM" },                                                // RpmText
         { "%1 h", u8"%1 小时" },                                                 // HoursText
         { "%1 °C", u8"%1 °C" },                                                  // TemperatureValue
@@ -144,6 +146,21 @@ inline const Entry& entry(Key key)
         { "Threshold", u8"阈值" },                                               // TableThreshold
         { "Raw Values", u8"原始值" },                                            // TableRawValues
         { "Status", u8"状态" },                                                  // TableStatus
+        { "Critical Warning", u8"严重警告标志" },                                // NvmeCriticalWarning
+        { "Composite Temperature", u8"综合温度" },                               // NvmeCompositeTemperature
+        { "Available Spare", u8"可用备用空间" },                                 // NvmeAvailableSpare
+        { "Available Spare Threshold", u8"可用备用空间阈值" },                    // NvmeAvailableSpareThreshold
+        { "Percentage Used", u8"已用寿命百分比" },                               // NvmePercentageUsed
+        { "Data Units Read", u8"读取数据单位数" },                               // NvmeDataUnitsRead
+        { "Data Units Written", u8"写入数据单位数" },                             // NvmeDataUnitsWritten
+        { "Host Read Commands", u8"主机读取命令数" },                             // NvmeHostReadCommands
+        { "Host Write Commands", u8"主机写入命令数" },                            // NvmeHostWriteCommands
+        { "Controller Busy Time", u8"控制器忙碌状态时间" },                       // NvmeControllerBusyTime
+        { "Power Cycles", u8"启动-关闭循环次数" },                               // NvmePowerCycles
+        { "Power-On Hours", u8"通电时间" },                                      // NvmePowerOnHours
+        { "Unsafe Shutdowns", u8"不安全关机计数" },                               // NvmeUnsafeShutdowns
+        { "Media and Data Integrity Errors", u8"介质与数据完整性错误计数" },       // NvmeMediaDataIntegrityErrors
+        { "Error Information Log Entries", u8"错误日志项数" },                    // NvmeErrorLogEntries
         { "Not provided by cdi_core; shown as \"-\".",
           u8"cdi_core 未提供该字段，显示为“-”。" },                             // UnavailableTooltip
         { "Settings", u8"设置" },                                                // SettingsTitle
@@ -263,33 +280,21 @@ inline QString capacityText(std::uint64_t bytes)
 {
     if (bytes == 0)
         return naText();
-    const double gib = static_cast<double>(bytes) / 1073741824.0;
-    return tr(Key::UnitGiB).arg(QString::number(gib, 'f', 1));
+    const double gb = static_cast<double>(bytes) / 1000000000.0;
+    return tr(Key::UnitGB).arg(QString::number(gb, 'f', 1));
 }
 
 inline QString byteCountText(std::uint64_t bytes)
 {
     if (bytes == 0)
         return naText();
+    const double gb = static_cast<double>(bytes) / 1000000000.0;
+    return tr(Key::UnitGB).arg(QString::number(gb, 'f', 1));
+}
 
-    constexpr double kKiB = 1024.0;
-    constexpr double kMiB = kKiB * 1024.0;
-    constexpr double kGiB = kMiB * 1024.0;
-    constexpr double kTiB = kGiB * 1024.0;
-    constexpr double kPiB = kTiB * 1024.0;
-    const double value = static_cast<double>(bytes);
-
-    if (value >= kPiB)
-        return tr(Key::UnitPiB).arg(QString::number(value / kPiB, 'f', 1));
-    if (value >= kTiB)
-        return tr(Key::UnitTiB).arg(QString::number(value / kTiB, 'f', 1));
-    if (value >= kGiB)
-        return tr(Key::UnitGiB).arg(QString::number(value / kGiB, 'f', 1));
-    if (value >= kMiB)
-        return tr(Key::UnitMiB).arg(QString::number(value / kMiB, 'f', 1));
-    if (value >= kKiB)
-        return tr(Key::UnitKiB).arg(QString::number(value / kKiB, 'f', 1));
-    return tr(Key::UnitBytes).arg(QString::number(static_cast<qulonglong>(bytes)));
+inline QString exactBytesText(std::uint64_t bytes)
+{
+    return tr(Key::ExactBytes).arg(QString::number(static_cast<qulonglong>(bytes)));
 }
 
 inline QString lifeText(int percent)
@@ -328,14 +333,7 @@ inline QString temperatureText(int celsius)
 
 inline QString transferText(const cdi::SmartData& data)
 {
-    QStringList parts;
-    if (!data.transfer_mode.empty())
-        parts << valueOrNa(data.transfer_mode);
-    if (!data.transport.empty())
-        parts << valueOrNa(data.transport);
-    if (parts.isEmpty())
-        return naText();
-    return parts.join(QStringLiteral(" / "));
+    return valueOrNa(data.transfer_mode);
 }
 
 inline QString smartIdText(std::uint8_t id)
@@ -373,6 +371,43 @@ inline QString busName(cdi::Bus b)
     case cdi::Bus::Unknown:
     default:                return tr(Key::BusUnknown);
     }
+}
+
+inline QString interfaceText(const cdi::SmartData& data)
+{
+    if (!data.interface_name.empty())
+        return valueOrNa(data.interface_name);
+    return busName(data.device.bus);
+}
+
+inline QString healthLifeText(cdi::Health h, int percent)
+{
+    return healthName(h) + QStringLiteral(" (") + lifeText(percent) + QStringLiteral(")");
+}
+
+inline QString smartAttributeName(const cdi::SmartAttribute& attr, bool nvme)
+{
+    if (language() == Language::Chinese && nvme) {
+        switch (attr.id) {
+        case 0x01: return tr(Key::NvmeCriticalWarning);
+        case 0x02: return tr(Key::NvmeCompositeTemperature);
+        case 0x03: return tr(Key::NvmeAvailableSpare);
+        case 0x04: return tr(Key::NvmeAvailableSpareThreshold);
+        case 0x05: return tr(Key::NvmePercentageUsed);
+        case 0x06: return tr(Key::NvmeDataUnitsRead);
+        case 0x07: return tr(Key::NvmeDataUnitsWritten);
+        case 0x08: return tr(Key::NvmeHostReadCommands);
+        case 0x09: return tr(Key::NvmeHostWriteCommands);
+        case 0x0A: return tr(Key::NvmeControllerBusyTime);
+        case 0x0B: return tr(Key::NvmePowerCycles);
+        case 0x0C: return tr(Key::NvmePowerOnHours);
+        case 0x0D: return tr(Key::NvmeUnsafeShutdowns);
+        case 0x0E: return tr(Key::NvmeMediaDataIntegrityErrors);
+        case 0x0F: return tr(Key::NvmeErrorLogEntries);
+        default: break;
+        }
+    }
+    return valueOrNa(attr.name);
 }
 
 // Retranslate every existing window in place.  Widgets that override
