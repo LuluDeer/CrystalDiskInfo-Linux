@@ -53,24 +53,16 @@ CLI 包不依赖 Qt；GUI 包接受 Qt5 Core/Gui/Widgets ≥ 5.15 或 Qt6 Core/G
 
 ## 静态 CLI
 
-需要 musl 交叉工具链。脚本接收短架构名和编译器前缀：
+CI 在 Alpine 容器中原生构建（QEMU 负责非 x86_64 架构），利用 Alpine 自带的 musl 工具链，避免依赖已经不可达的 musl.cc 交叉编译器下载：
 
-```bash
-./linux/packaging/static/build-static-cli.sh \
-  x86_64 \
-  /opt/cross/x86_64-linux-musl/bin/x86_64-linux-musl
-```
-
-支持的组合：
-
-| `<arch>` | 工具链 triplet |
+| `<arch>` | 容器平台 |
 |---|---|
-| `x86_64` | `x86_64-linux-musl` |
-| `aarch64` | `aarch64-linux-musl` |
-| `armv7l` | `armv7l-linux-musleabihf` |
-| `i686` | `i686-linux-musl` |
+| `x86_64` | `linux/amd64` |
+| `aarch64` | `linux/arm64` |
+| `armv7l` | `linux/arm/v7` |
+| `i686` | `linux/386` |
 
-输出位于仓库根目录：`crystaldiskinfo-cli-<arch>`。工具链文件关闭共享库、NSS/dlopen 路径，使用 `-static`，CPU 基线锁在 x86-64 / i686+SSE2 / ARMv7-A，不强制 NEON。
+容器里执行 `apk add build-base cmake`，然后用 `-DCMAKE_EXE_LINKER_FLAGS=-static` 构建 `cdi_cli`，`strip` 后输出 `out/crystaldiskinfo-cli-<arch>`。旧的手工交叉编译脚本 `linux/packaging/static/build-static-cli.sh` 和工具链文件仍保留，供自备 musl 交叉工具链时使用。
 
 ## AppImage
 
@@ -96,18 +88,18 @@ crystaldiskinfo-arm64-qt6.AppImage
 crystaldiskinfo-arm64-qt6.tar.xz
 ```
 
-Qt5 兼容档使用 glibc 2.17 容器和 Qt 5.15.2；Qt6 现代档使用 glibc 2.28 容器和 Qt 6.6.3。两者都通过 `aqtinstall` 安装 Qt，用 `linuxdeploy` + `linuxdeploy-plugin-qt` 生成 AppImage，再从 AppDir 打包 `.tar.xz` 兜底包。容器镜像和 Qt 版本集中在 `linux/packaging/appimage/appimage.yml`。
+Qt5 兼容档使用 glibc 2.17 容器和 Qt 5.15.2；Qt6 现代档使用 glibc 2.31 容器（Debian 11）和 Qt 6.6.3。两者都通过 `aqtinstall` 安装 Qt，用 `linuxdeploy` + `linuxdeploy-plugin-qt` 生成 AppImage，再从 AppDir 打包 `.tar.xz` 兜底包。容器镜像和 Qt 版本集中在 `linux/packaging/appimage/appimage.yml`。
 
 ## CI 发布流程
 
 `release.yml` 包含四个构建 job 和一个发布 job：
 
 - `deb-matrix`：amd64/arm64/armhf/i386/riscv64，QEMU + Buildx + 架构容器，输出 `deb-<arch>` artifact。
-- `static-cli`：四个 musl triplet，输出 `static-cli-<arch>` artifact。
+- `static-cli`：四个 Alpine 容器（musl 原生工具链），输出 `static-cli-<arch>` artifact。
 - `appimage`：Qt5/Qt6 × x86_64/arm64，输出 `appimage-<profile>-<arch>` artifact。
-- `release`：下载全部 artifact（`merge-multiple: true`），生成 `SHA256SUMS`，用 `softprops/action-gh-release@v2` 挂到 Release。
+- `release`：下载全部 artifact（`merge-multiple: true`），生成 `SHA256SUMS`，用 SHA 固定的 `softprops/action-gh-release` v3 挂到 Release。
 
-artifact 名称互不冲突。上传使用 `actions/upload-artifact@v4`，下载使用 `actions/download-artifact@v4`。
+artifact 名称互不冲突。所有 action 都按 AutoCodeFlow 的做法固定到 commit SHA。
 
 ## 本地快速校验
 

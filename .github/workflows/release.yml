@@ -21,18 +21,23 @@ jobs:
           - arch: amd64
             platform: linux/amd64
             image: ubuntu:20.04
+            qt_pkg: qtbase5-dev
           - arch: arm64
             platform: linux/arm64
             image: arm64v8/ubuntu:20.04
+            qt_pkg: qtbase5-dev
           - arch: armhf
             platform: linux/arm/v7
-            image: arm32v7/ubuntu:20.04
+            image: arm32v7/ubuntu:22.04
+            qt_pkg: qtbase5-dev
           - arch: i386
             platform: linux/386
             image: i386/ubuntu:20.04
+            qt_pkg: qtbase5-dev
           - arch: riscv64
             platform: linux/riscv64
-            image: riscv64/debian:bookworm
+            image: riscv64/debian:stable
+            qt_pkg: qt6-base-dev
 
     steps:
       - name: Checkout
@@ -54,17 +59,18 @@ jobs:
           set -euxo pipefail
           apt-get update
           apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build qtbase5-dev dpkg-dev file ca-certificates
+            build-essential cmake ninja-build ${{ matrix.qt_pkg }} dpkg-dev file ca-certificates
           cmake -S . -B build-deb -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCDI_BUILD_CLI=ON \
             -DCDI_BUILD_GUI=ON \
             -DCDI_BUILD_TESTS=OFF \
-            -DCDI_BUILD_PACKAGING=ON
+            -DCDI_BUILD_PACKAGING=ON \
+            -DCDI_DEB_ARCHITECTURE=${{ matrix.arch }}
           cmake --build build-deb --parallel 2
           cpack --config build-deb/CPackConfig.cmake -G DEB
           mkdir -p out
-          cp build-deb/*.deb out/
+          cp ./*.deb out/
           '
 
       - name: Upload DEB packages
@@ -82,40 +88,54 @@ jobs:
       matrix:
         include:
           - arch: x86_64
-            triplet: x86_64-linux-musl
+            platform: linux/amd64
           - arch: aarch64
-            triplet: aarch64-linux-musl
+            platform: linux/arm64
           - arch: armv7l
-            triplet: armv7l-linux-musleabihf
+            platform: linux/arm/v7
           - arch: i686
-            triplet: i686-linux-musl
+            platform: linux/386
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Install musl cross toolchain
-        run: |
-          sudo mkdir -p /opt/cross
-          curl -fsSL --retry 3 \
-            -o "/tmp/${{ matrix.triplet }}-cross.tgz" \
-            "https://musl.cc/${{ matrix.triplet }}-cross.tgz"
-          sudo tar -xzf "/tmp/${{ matrix.triplet }}-cross.tgz" -C /opt/cross
-          test -x "/opt/cross/${{ matrix.triplet }}/bin/${{ matrix.triplet }}-g++"
-          "/opt/cross/${{ matrix.triplet }}/bin/${{ matrix.triplet }}-g++" --version
+      # musl.cc became unreachable from GitHub runners, so build natively in
+      # Alpine containers under QEMU. Alpine's toolchain is musl by default.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
 
-      - name: Build static CLI
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build static CLI in Alpine
         run: |
-          ./linux/packaging/static/build-static-cli.sh \
-            "${{ matrix.arch }}" \
-            "/opt/cross/${{ matrix.triplet }}/bin/${{ matrix.triplet }}"
-          file "crystaldiskinfo-cli-${{ matrix.arch }}"
+          docker run --rm --platform "${{ matrix.platform }}" \
+            -v "$PWD:/work" -w /work \
+            alpine:3.20 \
+            sh -lc '
+          set -euxo pipefail
+          apk add --no-cache build-base cmake
+          cmake -S . -B build-static \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCDI_BUILD_CLI=ON \
+            -DCDI_BUILD_GUI=OFF \
+            -DCDI_BUILD_TESTS=OFF \
+            -DCDI_BUILD_PACKAGING=OFF \
+            -DCMAKE_EXE_LINKER_FLAGS=-static
+          cmake --build build-static --target cdi_cli --parallel 2
+          strip build-static/linux/cli/crystaldiskinfo-cli
+          mkdir -p out
+          cp build-static/linux/cli/crystaldiskinfo-cli \
+            "out/crystaldiskinfo-cli-${{ matrix.arch }}"
+          file "out/crystaldiskinfo-cli-${{ matrix.arch }}"
+          '
 
       - name: Upload static CLI
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: static-cli-${{ matrix.arch }}
-          path: crystaldiskinfo-cli-${{ matrix.arch }}
+          path: out/crystaldiskinfo-cli-${{ matrix.arch }}
           if-no-files-found: error
 
   appimage:

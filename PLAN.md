@@ -50,19 +50,19 @@
 | 方案 | 优点 | 缺点 | 结论 |
 |---|---|---|---|
 | **Qt 5.15 LTS（兼容档）+ Qt 6.x（现代档），共用一套 Widgets 代码** | 一套代码两个产物；Qt5 覆盖老系统（Debian 8+ / Ubuntu 16.04+），Qt6 给新系统 | 少量 `QT_VERSION` 条件编译；CI 多一套构建 | **推荐** |
-| 仅 Qt 6 | 新特性多、维护期长 | glibc 基线高（≥2.28），老系统直接起不来 | 不单独采用 |
+| 仅 Qt 6 | 新特性多、维护期长 | glibc 基线较高（≥2.31），老系统直接起不来 | 不单独采用 |
 | GTK 3 | 老系统覆盖好、内存占用低 | 表格/详情控件开发效率低于 Qt；AppImage 工具链弱 | 备选 |
 | wxWidgets | 概念可复用 | Linux 端仍需重写 UI，生态弱 | 备选 |
 
 **选定：一套 Qt Widgets 代码，只依赖 QtCore + QtGui + QtWidgets；禁用 QML/QtQuick、动画、阴影、硬件加速、ICU、WebEngine。**
 - 兼容档：Qt 5.15，在 CentOS 7（glibc 2.17）容器里构建 → AppImage
-- 现代档：Qt 6.x，在 Debian 10（glibc 2.28）容器里构建 → deb + AppImage
+- 现代档：Qt 6.x，在 Debian 11（glibc 2.31）容器里构建 → deb + AppImage
 
 ### 1.5 "单文件可执行程序"的交付形态
 
 | 产物 | 方案 | 说明 |
 |---|---|---|
-| CLI 单文件 | **musl 静态编译**（`x86_64-linux-musl` / `aarch64-linux-musl` / `armv7l-linux-musleabihf` / `i686-linux-musl`） | 真正单个 ELF，`file` 显示 `statically linked`，零 glibc 依赖；内核 ≥ 2.6.39（CentOS 6 的 2.6.32 需实测，必要时补 glibc-static 版） |
+| 静态 CLI 单文件 | Alpine 容器原生 musl 构建（x86_64 / aarch64 / armv7 / i686） | 真正单个 ELF，`file` 显示 `statically linked`，零 glibc 依赖；musl.cc 交叉包在 CI 环境不可达，改用 QEMU + Alpine 原生工具链 |
 | GUI 单文件 | **AppImage**（linuxdeploy + linuxdeploy-plugin-qt），兼容档基于 Qt 5.15 / glibc 2.17 | 一个文件双击即跑；老系统无 FUSE 时用 `--appimage-extract-and-run` 或随发的 `.tar.xz` 兜底包 |
 | GUI 兜底包 | `.tar.xz`（Qt 动态库随包） | 给不能挂载 squashfs 的老机器，解压即用 |
 
@@ -114,7 +114,7 @@
 
 **GUI 分两档**（共用代码，不维护两套 UI）
 - 兼容档：Qt 5.15 + glibc 2.17，只链接 `QtCore/QtGui/QtWidgets`；`-no-icu`，无 QML/QtQuick/动画/阴影/GPU 依赖，纯软件渲染；512 MB 内存可用
-- 现代档：Qt 6.x + glibc 2.28 基线，deb + AppImage
+- 现代档：Qt 6.x + glibc 2.31 基线，deb + AppImage
 - 256 MB 及以下 / 无 X11：直接用 CLI `--watch`，不启动 GUI
 
 **打包兼容性**
@@ -199,7 +199,7 @@
 - **验收**：GUI 可枚举并显示与 CLI 一致的数据
 
 ### M4 — GUI 多架构交付
-- [ ] AppImage：兼容档（Qt 5.15 / glibc 2.17，x86_64 / arm64）+ 现代档（Qt 6.x / glibc 2.28）
+- [ ] AppImage：兼容档（Qt 5.15 / glibc 2.17，x86_64 / arm64）+ 现代档（Qt 6.x / glibc 2.31）
 - [ ] `.tar.xz` 兜底包（无 FUSE 老系统）
 - [ ] GUI deb 包接入 CPack，依赖与许可文本齐备
 - [ ] polkit helper（可选）

@@ -10,7 +10,7 @@ Usage: build-appimage.sh <qt5-compat|qt6-modern> <x86_64|arm64> [output-dir]
   output-dir  relative to the repository root (default: dist)
 
 The script:
-  1. starts a glibc-baseline container (2.17 for Qt5, 2.28 for Qt6),
+  1. starts a glibc-baseline container (2.17 for Qt5, 2.31 for Qt6),
   2. installs a C++ toolchain, CMake and Qt via aqtinstall,
   3. builds cdi_gui with only QtCore/QtGui/QtWidgets,
   4. runs linuxdeploy + linuxdeploy-plugin-qt,
@@ -41,7 +41,7 @@ case "${flavor}" in
         ;;
     qt6-modern)
         qt_version="6.6.3"
-        base_image="${QT6_IMAGE:-debian:10-slim}"
+        base_image="${QT6_IMAGE:-debian:11-slim}"
         ;;
     *)
         echo "error: unsupported flavor '${flavor}'" >&2
@@ -58,7 +58,7 @@ case "${arch}" in
         if [[ "${flavor}" == "qt5-compat" ]]; then
             base_image="${QT5_IMAGE:-quay.io/pypa/manylinux2014_x86_64}"
         else
-            base_image="${QT6_IMAGE:-debian:10-slim}"
+            base_image="${QT6_IMAGE:-debian:11-slim}"
         fi
         ;;
     arm64)
@@ -68,7 +68,7 @@ case "${arch}" in
         if [[ "${flavor}" == "qt5-compat" ]]; then
             base_image="${QT5_IMAGE:-quay.io/pypa/manylinux2014_aarch64}"
         else
-            base_image="${QT6_IMAGE:-debian:10-slim}"
+            base_image="${QT6_IMAGE:-debian:11-slim}"
         fi
         ;;
     *)
@@ -105,6 +105,10 @@ export DEBIAN_FRONTEND=noninteractive
 
 if command -v yum >/dev/null 2>&1; then
     yum install -y gcc-c++ glibc-devel mesa-libGL-devel file xz
+    # devtoolset enable scripts reference these under `set -u`.
+    export MANPATH="${MANPATH:-}"
+    export INFOPATH="${INFOPATH:-}"
+    export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
     for enable in /opt/rh/devtoolset-*/enable /opt/rh/llvm-toolset-*/enable; do
         if [ -f "${enable}" ]; then
             . "${enable}"

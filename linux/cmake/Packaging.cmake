@@ -43,23 +43,28 @@ foreach(_cdi_component IN ITEMS common cli gui)
         "CrystalDiskInfo ${_cdi_component}")
 endforeach()
 
-# Map CMake's processor name to Debian architecture names.
-string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _cdi_system_processor)
-if(_cdi_system_processor MATCHES "^(x86_64|amd64)$")
-    set(CDI_DEB_ARCHITECTURE "amd64")
-elseif(_cdi_system_processor MATCHES "^(aarch64|arm64)$")
-    set(CDI_DEB_ARCHITECTURE "arm64")
-elseif(_cdi_system_processor MATCHES "^(armv7l|armhf|armv7a|armv7)$")
-    set(CDI_DEB_ARCHITECTURE "armhf")
-elseif(_cdi_system_processor MATCHES "^(i686|i386|x86)$")
-    set(CDI_DEB_ARCHITECTURE "i386")
-elseif(_cdi_system_processor STREQUAL "riscv64")
-    set(CDI_DEB_ARCHITECTURE "riscv64")
+# Map CMake's processor name to Debian architecture names. CI can override
+# this when the build runs under QEMU (uname may report the host processor).
+if(NOT CDI_DEB_ARCHITECTURE)
+    string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _cdi_system_processor)
+    if(_cdi_system_processor MATCHES "^(x86_64|amd64)$")
+        set(CDI_DEB_ARCHITECTURE "amd64")
+    elseif(_cdi_system_processor MATCHES "^(aarch64|arm64)$")
+        set(CDI_DEB_ARCHITECTURE "arm64")
+    elseif(_cdi_system_processor MATCHES "^(armv7l|armhf|armv7a|armv7)$")
+        set(CDI_DEB_ARCHITECTURE "armhf")
+    elseif(_cdi_system_processor MATCHES "^(i686|i386|x86)$")
+        set(CDI_DEB_ARCHITECTURE "i386")
+    elseif(_cdi_system_processor STREQUAL "riscv64")
+        set(CDI_DEB_ARCHITECTURE "riscv64")
+    else()
+        set(CDI_DEB_ARCHITECTURE "${_cdi_system_processor}")
+        message(WARNING
+            "Unmapped CMAKE_SYSTEM_PROCESSOR '${CMAKE_SYSTEM_PROCESSOR}'; "
+            "using '${CDI_DEB_ARCHITECTURE}' as the Debian architecture.")
+    endif()
 else()
-    set(CDI_DEB_ARCHITECTURE "${_cdi_system_processor}")
-    message(WARNING
-        "Unmapped CMAKE_SYSTEM_PROCESSOR '${CMAKE_SYSTEM_PROCESSOR}'; "
-        "using '${CDI_DEB_ARCHITECTURE}' as the Debian architecture.")
+    message(STATUS "Using explicit Debian architecture: ${CDI_DEB_ARCHITECTURE}")
 endif()
 
 # common is architecture-independent (docs, copyright and udev rules).
