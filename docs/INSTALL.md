@@ -12,8 +12,8 @@ CrystalDiskInfo-Linux 通过 SMART 读取磁盘健康、温度和通电时间。
 
 读取 SMART 通常需要 `CAP_SYS_RAWIO`（SG_IO）或 root：
 
-- deb 安装时 `postinst` 会尝试执行 `setcap cap_sys_rawio+ep`；缺少 `setcap` 时不会中断安装。
-- udev 规则把整块盘设备节点的属组设为 `disk`、权限设为 `0660`；普通用户使用前需加入该组并重新登录：
+- deb 安装时 `postinst` 会尝试执行 `setcap cap_sys_rawio,cap_dac_read_search+ep`（v0.1.4 起）：前者允许 SG_IO 读取 SMART，后者让不在 `disk` 组的用户也能打开块设备；缺少 `setcap` 时不会中断安装。
+- udev 规则把整块盘设备节点的属组设为 `disk`、权限设为 `0660`；手动加入该组并重新登录也是可选方案：
 
   ```bash
   sudo usermod -aG disk "$USER"
@@ -23,7 +23,7 @@ CrystalDiskInfo-Linux 通过 SMART 读取磁盘健康、温度和通电时间。
 - 手动给静态 ELF 赋权：
 
   ```bash
-  sudo setcap cap_sys_rawio+ep ./crystaldiskinfo-cli-x86_64
+  sudo setcap cap_sys_rawio,cap_dac_read_search+ep ./crystaldiskinfo-cli-x86_64
   ```
 
 ## CLI

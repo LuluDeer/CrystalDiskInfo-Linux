@@ -1,4 +1,5 @@
 #include <cdi/cdi.hpp>
+#include <cdi/version.hpp>
 
 #include "argparse.hpp"
 #include "formatters.hpp"
@@ -66,7 +67,7 @@ int main(int argc, char* argv[]) {
         return 0;
     }
     if (parseResult == cdi_cli::ParseResult::Version) {
-        std::cout << "crystaldiskinfo-cli 0.1.0\n";
+        std::cout << "crystaldiskinfo-cli " << CDI_VERSION_STRING << '\n';
         return 0;
     }
 

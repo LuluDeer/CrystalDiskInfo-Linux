@@ -7,7 +7,10 @@ set -e
 
 for bin in /usr/bin/crystaldiskinfo-cli /usr/bin/crystaldiskinfo; do
     if [ -x "$bin" ]; then
-        command -v setcap >/dev/null 2>&1 && setcap cap_sys_rawio+ep "$bin" || true
+        # CAP_SYS_RAWIO allows SG_IO ioctls; CAP_DAC_READ_SEARCH allows opening
+        # /dev/nvmeXnY and /dev/sdX even when the user is not in the disk group.
+        command -v setcap >/dev/null 2>&1 && \
+            setcap cap_sys_rawio,cap_dac_read_search+ep "$bin" || true
     fi
 done
 

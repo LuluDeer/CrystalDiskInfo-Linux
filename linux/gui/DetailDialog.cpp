@@ -1,127 +1,201 @@
 #include "DetailDialog.hpp"
 
+#include "i18n.hpp"
+
 #include <QAbstractItemView>
 #include <QBrush>
 #include <QColor>
 #include <QFormLayout>
+#include <QFrame>
 #include <QHeaderView>
+#include <QKeySequence>
 #include <QLabel>
+#include <QLayoutItem>
 #include <QPalette>
+#include <QPushButton>
 #include <QStringList>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
+#include <QWidget>
 
 #include <cstddef>
+#include <string>
 
 namespace {
+
+using cdi_gui::i18n::Key;
+using cdi_gui::i18n::tr;
 
 QColor statusColor(cdi::Health h)
 {
     switch (h) {
-    case cdi::Health::Good:    return QColor(QStringLiteral("#4caf50")); // green
-    case cdi::Health::Caution: return QColor(QStringLiteral("#ffb300")); // yellow
-    case cdi::Health::Bad:     return QColor(QStringLiteral("#ef5350")); // red
+    case cdi::Health::Good:    return QColor(QStringLiteral("#4caf50"));
+    case cdi::Health::Caution: return QColor(QStringLiteral("#f0a500"));
+    case cdi::Health::Bad:     return QColor(QStringLiteral("#ef5350"));
     case cdi::Health::Unknown:
-    default:                   return QColor(QStringLiteral("#9e9e9e")); // grey
+    default:                   return QColor(QStringLiteral("#9e9e9e"));
     }
 }
 
-QString statusText(cdi::Health h)
+QString valueOrNa(const std::string& value)
 {
-    const char* s = cdi::healthToString(h);
-    return (s && *s) ? QString::fromUtf8(s) : QStringLiteral("Unknown");
+    return value.empty() ? cdi_gui::i18n::tr(Key::NA) : QString::fromUtf8(value.c_str());
+}
+
+QString temperatureText(int celsius)
+{
+    if (celsius <= -273)
+        return cdi_gui::i18n::tr(Key::NA);
+    return QString::number(celsius) + QStringLiteral(" \u00b0C");
+}
+
+QString rawText(std::uint64_t raw)
+{
+    return QStringLiteral("0x") +
+           QString::number(static_cast<qulonglong>(raw), 16).toUpper().rightJustified(16, QLatin1Char('0'));
+}
+
+void applyTextColor(QLabel* label, const QColor& color)
+{
+    QPalette palette = label->palette();
+    palette.setColor(QPalette::WindowText, color);
+    label->setPalette(palette);
 }
 
 } // namespace
 
 DetailDialog::DetailDialog(const cdi::SmartData& data, QWidget* parent)
     : QDialog(parent)
+    , m_data(data)
 {
-    setWindowTitle(QStringLiteral("Disk details - %1")
-                       .arg(QString::fromStdString(data.device.path)));
-    resize(760, 500);
-    buildUi(data);
+    m_root = new QVBoxLayout(this);
+    retranslateUi();
+    resize(900, 620);
 }
 
-void DetailDialog::buildUi(const cdi::SmartData& data)
+void DetailDialog::changeEvent(QEvent* event)
 {
-    auto* summary = new QFormLayout();
+    if (event->type() == QEvent::LanguageChange)
+        retranslateUi();
+    QDialog::changeEvent(event);
+}
 
-    summary->addRow(QStringLiteral("Path:"),
-                    new QLabel(QString::fromStdString(data.device.path), this));
-    summary->addRow(QStringLiteral("Model:"),
-                    new QLabel(QString::fromStdString(data.device.model), this));
-    summary->addRow(QStringLiteral("Serial:"),
-                    new QLabel(QString::fromStdString(data.device.serial), this));
-    summary->addRow(QStringLiteral("Firmware:"),
-                    new QLabel(QString::fromStdString(data.device.firmware), this));
+void DetailDialog::retranslateUi()
+{
+    setWindowTitle(cdi_gui::i18n::tr(Key::DetailTitle).arg(QString::fromStdString(m_data.device.path)));
+    rebuildUi();
+}
 
-    const char* bus = cdi::busToString(data.device.bus);
-    summary->addRow(QStringLiteral("Bus:"),
-                    new QLabel((bus && *bus) ? QString::fromUtf8(bus) : QStringLiteral("Unknown"), this));
-    summary->addRow(QStringLiteral("Transport:"),
-                    new QLabel(QString::fromStdString(data.transport), this));
+void DetailDialog::rebuildUi()
+{
+    while (m_root->count() > 0) {
+        QLayoutItem* item = m_root->takeAt(0);
+        if (!item)
+            continue;
+        delete item->widget();
+        delete item;
+    }
 
-    auto* healthLabel = new QLabel(statusText(data.health), this);
-    QPalette healthPalette = healthLabel->palette();
-    healthPalette.setColor(QPalette::WindowText, statusColor(data.health));
-    healthLabel->setPalette(healthPalette);
-    summary->addRow(QStringLiteral("Health:"), healthLabel);
+    auto* summary = new QFrame(this);
+    summary->setObjectName(QStringLiteral("detailSummary"));
+    summary->setStyleSheet(QStringLiteral(
+        "#detailSummary { background: #f3f7fc; border: 1px solid #d0d7e2; border-radius: 6px; }"));
 
-    const QString temp = (data.temperature_c <= -273)
-                       ? QStringLiteral("N/A")
-                       : QStringLiteral("%1 C").arg(data.temperature_c);
-    summary->addRow(QStringLiteral("Temperature:"), new QLabel(temp, this));
-    summary->addRow(QStringLiteral("Power-on hours:"),
-                    new QLabel(QString::number(static_cast<qulonglong>(data.power_on_hours)), this));
+    auto* form = new QFormLayout(summary);
+    form->setContentsMargins(16, 10, 16, 10);
+    form->setLabelAlignment(Qt::AlignRight);
+    form->setHorizontalSpacing(18);
+    form->setVerticalSpacing(6);
+
+    const auto addField = [&](Key labelKey, const QString& value, bool colored = false,
+                              const QColor& color = QColor()) {
+        auto* label = new QLabel(value, summary);
+        if (colored)
+            applyTextColor(label, color);
+        form->addRow(new QLabel(cdi_gui::i18n::tr(labelKey), summary), label);
+    };
+
+    addField(Key::LabelFirmware, valueOrNa(m_data.device.firmware));
+    addField(Key::LabelSerial, valueOrNa(m_data.device.serial));
+    addField(Key::LabelInterface, cdi_gui::i18n::busName(m_data.device.bus));
+    addField(Key::LabelTransferMode, valueOrNa(m_data.transport));
+    addField(Key::LabelPowerOnCount, cdi_gui::i18n::tr(Key::NA));   // no such field in cdi_core
+    addField(Key::LabelPowerOnHours, QString::number(static_cast<qulonglong>(m_data.power_on_hours)));
+    addField(Key::LabelPath, QString::fromStdString(m_data.device.path));
+    addField(Key::LabelHealthStatus, cdi_gui::i18n::healthName(m_data.health),
+             true, statusColor(m_data.health));
+    addField(Key::LabelTemperature, temperatureText(m_data.temperature_c));
 
     auto* table = new QTableWidget(this);
-    table->setColumnCount(5);
+    table->setColumnCount(7);
     QStringList headers;
-    headers << QStringLiteral("ID")
-            << QStringLiteral("Name")
-            << QStringLiteral("Normalized")
-            << QStringLiteral("Raw")
-            << QStringLiteral("Status");
+    headers << cdi_gui::i18n::tr(Key::TableId)
+            << cdi_gui::i18n::tr(Key::TableAttributeName)
+            << cdi_gui::i18n::tr(Key::TableCurrent)
+            << cdi_gui::i18n::tr(Key::TableWorst)
+            << cdi_gui::i18n::tr(Key::TableThreshold)
+            << cdi_gui::i18n::tr(Key::TableRawValues)
+            << cdi_gui::i18n::tr(Key::TableStatus);
     table->setHorizontalHeaderLabels(headers);
+    table->horizontalHeaderItem(3)->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
+    table->horizontalHeaderItem(4)->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
     table->verticalHeader()->setVisible(false);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setAlternatingRowColors(false);
-    table->setColumnWidth(0, 50);
-    table->setColumnWidth(2, 95);
-    table->setColumnWidth(3, 140);
-    table->setColumnWidth(4, 90);
+    table->horizontalHeader()->setMinimumSectionSize(56);
+    table->setColumnWidth(0, 58);
+    table->setColumnWidth(2, 86);
+    table->setColumnWidth(3, 78);
+    table->setColumnWidth(4, 86);
+    table->setColumnWidth(5, 180);
+    table->setColumnWidth(6, 100);
     table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
 
-    if (data.attributes.empty()) {
+    if (m_data.attributes.empty()) {
         table->setRowCount(1);
-        table->setItem(0, 0, new QTableWidgetItem(QStringLiteral("-")));
-        table->setItem(0, 1, new QTableWidgetItem(QStringLiteral("No SMART attributes available")));
+        table->setSpan(0, 0, 1, 7);
+        auto* hint = new QTableWidgetItem(cdi_gui::i18n::tr(Key::DetailNoAttributes));
+        hint->setForeground(QBrush(QColor(QStringLiteral("#777777"))));
+        table->setItem(0, 0, hint);
     } else {
-        table->setRowCount(static_cast<int>(data.attributes.size()));
-        for (int row = 0; row < table->rowCount(); ++row) {
-            const cdi::SmartAttribute& a = data.attributes[static_cast<std::size_t>(row)];
+        const int rows = static_cast<int>(m_data.attributes.size());
+        table->setRowCount(rows);
+        for (int row = 0; row < rows; ++row) {
+            const cdi::SmartAttribute& attr = m_data.attributes[static_cast<std::size_t>(row)];
 
-            QTableWidgetItem* idItem = new QTableWidgetItem(QString::number(static_cast<int>(a.id)));
-            QTableWidgetItem* nameItem = new QTableWidgetItem(QString::fromStdString(a.name));
-            QTableWidgetItem* normItem = new QTableWidgetItem(
-                (a.normalized < 0) ? QStringLiteral("N/A") : QString::number(a.normalized));
-            QTableWidgetItem* rawItem = new QTableWidgetItem(
-                QStringLiteral("0x") + QString::number(static_cast<qulonglong>(a.raw), 16).toUpper());
-            QTableWidgetItem* statusItem = new QTableWidgetItem(statusText(a.status));
-            statusItem->setForeground(QBrush(statusColor(a.status)));
+            auto* idItem = new QTableWidgetItem(QString::number(static_cast<int>(attr.id)));
+            auto* nameItem = new QTableWidgetItem(QString::fromStdString(attr.name));
+            auto* currentItem = new QTableWidgetItem(
+                attr.normalized < 0 ? cdi_gui::i18n::tr(Key::NA) : QString::number(attr.normalized));
+            auto* worstItem = new QTableWidgetItem(QStringLiteral("-"));
+            auto* thresholdItem = new QTableWidgetItem(QStringLiteral("-"));
+            auto* rawItem = new QTableWidgetItem(rawText(attr.raw));
+            auto* statusItem = new QTableWidgetItem(cdi_gui::i18n::healthName(attr.status));
+
+            worstItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
+            thresholdItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
+            idItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
+            currentItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
+            rawItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
+            statusItem->setForeground(QBrush(statusColor(attr.status)));
 
             table->setItem(row, 0, idItem);
             table->setItem(row, 1, nameItem);
-            table->setItem(row, 2, normItem);
-            table->setItem(row, 3, rawItem);
-            table->setItem(row, 4, statusItem);
+            table->setItem(row, 2, currentItem);
+            table->setItem(row, 3, worstItem);
+            table->setItem(row, 4, thresholdItem);
+            table->setItem(row, 5, rawItem);
+            table->setItem(row, 6, statusItem);
         }
     }
 
-    auto* layout = new QVBoxLayout(this);
-    layout->addLayout(summary);
-    layout->addWidget(table);
+    auto* closeButton = new QPushButton(cdi_gui::i18n::tr(Key::BtnOk), this);
+    closeButton->setShortcut(QKeySequence(Qt::Key_Escape));
+    connect(closeButton, &QPushButton::clicked, this, &QDialog::accept);
+
+    m_root->addWidget(summary);
+    m_root->addWidget(table, 1);
+    m_root->addWidget(closeButton, 0, Qt::AlignRight);
 }

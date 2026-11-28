@@ -1,10 +1,11 @@
 #pragma once
 
 #include <QDialog>
+#include <QEvent>
 
 #include <cdi/cdi.hpp>   // umbrella header: the only core include used by the GUI
 
-class QTableWidget;
+class QVBoxLayout;
 
 class DetailDialog : public QDialog
 {
@@ -13,6 +14,13 @@ class DetailDialog : public QDialog
 public:
     explicit DetailDialog(const cdi::SmartData& data, QWidget* parent = nullptr);
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
-    void buildUi(const cdi::SmartData& data);
+    void retranslateUi();
+    void rebuildUi();
+
+    cdi::SmartData m_data;
+    QVBoxLayout* m_root = nullptr;
 };

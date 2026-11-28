@@ -1,11 +1,17 @@
 #include "SettingsDialog.hpp"
 
+#include "i18n.hpp"
+
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
+#include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
+
+using cdi_gui::i18n::Key;
+using cdi_gui::i18n::tr;
 
 SettingsDialog::SettingsDialog(int intervalSeconds,
                                const QString& theme,
@@ -13,7 +19,6 @@ SettingsDialog::SettingsDialog(int intervalSeconds,
                                QWidget* parent)
     : QDialog(parent)
 {
-    setWindowTitle(QStringLiteral("Settings"));
     setModal(true);
 
     m_interval = new QSpinBox(this);
@@ -23,34 +28,73 @@ SettingsDialog::SettingsDialog(int intervalSeconds,
     m_interval->setValue(intervalSeconds);
 
     m_theme = new QComboBox(this);
-    m_theme->addItem(QStringLiteral("Fusion"), QStringLiteral("Fusion"));
-    m_theme->addItem(QStringLiteral("System"), QStringLiteral("System"));
-    const int themeIndex = m_theme->findData(theme);
+    m_theme->addItem(QString(), QStringLiteral("Fusion"));
+    m_theme->addItem(QString(), QStringLiteral("System"));
+    int themeIndex = m_theme->findData(theme);
     m_theme->setCurrentIndex(themeIndex >= 0 ? themeIndex : 0);
 
     m_language = new QComboBox(this);
-    m_language->addItem(QStringLiteral("English"), QStringLiteral("en"));
-    m_language->addItem(QStringLiteral("中文"), QStringLiteral("zh"));
-    const int languageIndex = m_language->findData(language);
+    m_language->addItem(QString(), QStringLiteral("en"));
+    m_language->addItem(QString(), QStringLiteral("zh"));
+    int languageIndex = m_language->findData(language);
     m_language->setCurrentIndex(languageIndex >= 0 ? languageIndex : 0);
 
-    auto* form = new QFormLayout();
-    form->addRow(QStringLiteral("Refresh interval:"), m_interval);
-    form->addRow(QStringLiteral("Theme:"), m_theme);
-    form->addRow(QStringLiteral("Language (placeholder):"), m_language);
+    m_intervalLabel = new QLabel(this);
+    m_themeLabel = new QLabel(this);
+    m_languageLabel = new QLabel(this);
 
-    auto* note = new QLabel(QStringLiteral(
-        "Language switching is a placeholder in this build; full i18n is not wired yet."), this);
-    note->setWordWrap(true);
+    auto* form = new QFormLayout;
+    form->addRow(m_intervalLabel, m_interval);
+    form->addRow(m_themeLabel, m_theme);
+    form->addRow(m_languageLabel, m_language);
 
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    m_note = new QLabel(this);
+    m_note->setWordWrap(true);
+
+    m_buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    connect(m_buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
-    layout->addWidget(note);
-    layout->addWidget(buttons);
+    layout->addWidget(m_note);
+    layout->addWidget(m_buttons);
+
+    retranslateUi();
+}
+
+void SettingsDialog::changeEvent(QEvent* event)
+{
+    if (event->type() == QEvent::LanguageChange)
+        retranslateUi();
+    QDialog::changeEvent(event);
+}
+
+void SettingsDialog::retranslateUi()
+{
+    setWindowTitle(cdi_gui::i18n::tr(Key::SettingsTitle));
+
+    m_intervalLabel->setText(cdi_gui::i18n::tr(Key::LabelRefreshInterval));
+    m_themeLabel->setText(cdi_gui::i18n::tr(Key::LabelTheme));
+    m_languageLabel->setText(cdi_gui::i18n::tr(Key::LabelLanguage));
+    m_note->setText(cdi_gui::i18n::tr(Key::SettingsNote));
+
+    const QString selectedTheme = m_theme->currentData().toString();
+    m_theme->setItemText(0, cdi_gui::i18n::tr(Key::StyleFusion));
+    m_theme->setItemText(1, cdi_gui::i18n::tr(Key::StyleSystem));
+    const int themeIndex = m_theme->findData(selectedTheme);
+    m_theme->setCurrentIndex(themeIndex >= 0 ? themeIndex : 0);
+
+    const QString selectedLanguage = m_language->currentData().toString();
+    m_language->setItemText(0, cdi_gui::i18n::tr(Key::LangEnglish));
+    m_language->setItemText(1, cdi_gui::i18n::tr(Key::LangChinese));
+    const int languageIndex = m_language->findData(selectedLanguage);
+    m_language->setCurrentIndex(languageIndex >= 0 ? languageIndex : 0);
+
+    if (QPushButton* ok = m_buttons->button(QDialogButtonBox::Ok))
+        ok->setText(cdi_gui::i18n::tr(Key::BtnOk));
+    if (QPushButton* cancel = m_buttons->button(QDialogButtonBox::Cancel))
+        cancel->setText(cdi_gui::i18n::tr(Key::BtnCancel));
 }
 
 int SettingsDialog::intervalSeconds() const

@@ -8,7 +8,10 @@ add_library(cdi_core STATIC
     src/internal.cpp
 )
 
-target_include_directories(cdi_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(cdi_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_BINARY_DIR}/generated
+)
 
 target_compile_features(cdi_core PUBLIC cxx_std_17)
 

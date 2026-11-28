@@ -1,9 +1,16 @@
 cmake_minimum_required(VERSION 3.16)
-project(CrystalDiskInfoLinux VERSION 0.1.0 LANGUAGES CXX)
+project(CrystalDiskInfoLinux VERSION 0.1.4 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Single source of truth for the version shown by CLI, GUI and CPack.
+configure_file(
+    "${CMAKE_SOURCE_DIR}/linux/cmake/version.hpp.in"
+    "${CMAKE_BINARY_DIR}/generated/cdi/version.hpp"
+    @ONLY
+)
 
 option(CDI_BUILD_CLI       "Build the crystaldiskinfo-cli executable" ON)
 option(CDI_BUILD_GUI       "Build the crystaldiskinfo GUI executable" OFF)

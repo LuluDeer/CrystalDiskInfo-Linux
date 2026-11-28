@@ -31,6 +31,7 @@ add_executable(cdi_gui
     DetailDialog.hpp
     SettingsDialog.cpp
     SettingsDialog.hpp
+    i18n.hpp
     qt_compat.hpp
 )
 
