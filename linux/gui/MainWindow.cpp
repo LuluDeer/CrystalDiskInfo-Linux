@@ -667,9 +667,27 @@ void MainWindow::showPermissionHelp()
 void MainWindow::runAsRoot()
 {
     const QString app = QCoreApplication::applicationFilePath();
-    if (!QProcess::startDetached(QStringLiteral("pkexec"), QStringList{app})) {
-        QMessageBox::warning(this, cdi_gui::i18n::tr(Key::RootTitle), cdi_gui::i18n::tr(Key::RootFail).arg(app));
+    // pkexec sanitizes the environment; pass the session variables explicitly
+    // so the elevated GUI can connect to the same display/session bus.
+    QStringList args{QStringLiteral("env")};
+    const char* names[] = {"DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY",
+                           "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"};
+    for (const char* name : names) {
+        const QString value = QString::fromLocal8Bit(qgetenv(name));
+        if (!value.isEmpty()) {
+            args << (QString::fromLatin1(name) + QStringLiteral("=") + value);
+        }
     }
+    args << app;
+
+    auto* process = new QProcess(this);
+    connect(process, &QProcess::errorOccurred, this,
+            [this, process, app](QProcess::ProcessError) {
+                process->deleteLater();
+                QMessageBox::warning(this, cdi_gui::i18n::tr(Key::RootTitle),
+                                     cdi_gui::i18n::tr(Key::RootFail).arg(app));
+            });
+    process->start(QStringLiteral("pkexec"), args);
 }
 
 void MainWindow::openDetails()

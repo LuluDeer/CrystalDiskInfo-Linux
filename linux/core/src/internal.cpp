@@ -41,6 +41,22 @@ std::uint64_t readLe64(const std::uint8_t* p) {
     return v;
 }
 
+std::uint32_t nvmeNamespaceId(const std::string& path) {
+    const std::string marker = "n";
+    const std::size_t pos = path.find_last_of(marker);
+    if (pos == std::string::npos || pos + 1 >= path.size()) {
+        return 1;
+    }
+    std::uint32_t value = 0;
+    for (std::size_t i = pos + 1; i < path.size(); ++i) {
+        if (path[i] < '0' || path[i] > '9') {
+            return 1;
+        }
+        value = value * 10 + static_cast<std::uint32_t>(path[i] - '0');
+    }
+    return value == 0 ? 1 : value;
+}
+
 std::string decodeIdentifyString(const unsigned char* data, std::size_t len) {
     std::string s(reinterpret_cast<const char*>(data), len);
     for (std::size_t i = 0; i + 1 < s.size(); i += 2) {

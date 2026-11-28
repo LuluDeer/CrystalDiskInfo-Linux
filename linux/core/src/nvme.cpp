@@ -143,8 +143,28 @@ std::optional<SmartData> readNvmeSmart(const DeviceInfo& dev) {
         }
     }
 
+    // The kernel requires CAP_SYS_ADMIN for controller-level admin commands.
+    // That capability is often unavailable to normal users even with
+    // CAP_SYS_RAWIO.  On a namespace device, Get Log Page can be issued through
+    // NVME_IOCTL_IO_CMD instead, which the kernel permits for unprivileged
+    // read-only pass-through when the command effects are non-intrusive.
     alignas(4096) std::array<std::uint8_t, kSmartLogSize> log {};
-    {
+    bool smartOk = false;
+
+    int logFd = ::open(dev.path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (logFd >= 0 && dev.path.rfind("/dev/nvme", 0) == 0) {
+        struct nvme_passthru_cmd cmd {};
+        cmd.opcode = 0x02;         // Get Log Page
+        cmd.nsid = detail::nvmeNamespaceId(dev.path);
+        cmd.cdw10 = 0x02u | (127u << 16); // LID 0x02, NUMD 127 -> 512 bytes
+        cmd.addr = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(log.data()));
+        cmd.data_len = static_cast<std::uint32_t>(log.size());
+        cmd.timeout_ms = 5000;
+        smartOk = ::ioctl(logFd, NVME_IOCTL_IO_CMD, &cmd) == 0;
+        ::close(logFd);
+    }
+
+    if (!smartOk) {
         struct nvme_admin_cmd cmd {};
         cmd.opcode = 0x02;         // Get Log Page
         cmd.nsid = 0xFFFFFFFFu;    // controller-level log
@@ -152,12 +172,13 @@ std::optional<SmartData> readNvmeSmart(const DeviceInfo& dev) {
         cmd.addr = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(log.data()));
         cmd.data_len = static_cast<std::uint32_t>(log.size());
         cmd.timeout_ms = 5000;
-        if (!adminCommand(fd, cmd)) {
-            ::close(fd);
-            return std::nullopt;
-        }
+        smartOk = adminCommand(fd, cmd);
     }
     ::close(fd);
+
+    if (!smartOk) {
+        return std::nullopt;
+    }
 
     SmartData data = parseNvmeSmartLog(log.data());
     data.device = dev;

@@ -98,7 +98,7 @@ std::string formatTable(const std::vector<cdi::SmartData>& disks, bool healthOnl
     if (disks.empty()) {
         return "No disks found.\n"
                "Hint: SMART needs raw device access. Try 'sudo crystaldiskinfo-cli',\n"
-               "or grant capabilities: sudo setcap cap_sys_rawio,cap_dac_read_search+ep /usr/bin/crystaldiskinfo-cli\n";
+               "or: sudo setcap cap_sys_admin,cap_sys_rawio,cap_dac_read_search+ep /usr/bin/crystaldiskinfo-cli\n";
     }
 
     std::vector<std::string> headers = {"PATH", "MODEL", "HEALTH", "TEMP(C)"};

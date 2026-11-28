@@ -91,12 +91,12 @@ inline const Entry& entry(Key key)
         { "N/A", u8"N/A" },                                                      // NA
         { "No disks", u8"无磁盘" },                                              // NoDisks
         { "No disks detected. Try:\n"
-          "  sudo setcap cap_sys_rawio,cap_dac_read_search+ep %1\n"
+          "  sudo setcap cap_sys_admin,cap_sys_rawio,cap_dac_read_search+ep %1\n"
           "  sudo usermod -aG disk $USER  (then log in again)\n"
           "  sudo %1\n"
           "See Help > Permission help for details.",
           u8"未检测到磁盘。可尝试：\n"
-          "  sudo setcap cap_sys_rawio,cap_dac_read_search+ep %1\n"
+          "  sudo setcap cap_sys_admin,cap_sys_rawio,cap_dac_read_search+ep %1\n"
           "  sudo usermod -aG disk $USER  （然后重新登录）\n"
           "  sudo %1\n"
           "详见“帮助 > 权限帮助”。" },                                         // NoDisksHint
@@ -141,20 +141,20 @@ inline const Entry& entry(Key key)
           "刷新间隔：%3 秒" },                                                   // AboutText
         { "Permission help", u8"权限帮助" },                                     // PermissionTitle
         { "SMART needs raw device access. Choose one of these fixes:\n\n"
-          "1) Reinstall the .deb (v0.1.4+): postinst sets\n"
-          "   cap_sys_rawio,cap_dac_read_search on the binaries.\n\n"
+          "1) Reinstall the .deb (v0.1.5+): postinst sets\n"
+          "   cap_sys_admin,cap_sys_rawio,cap_dac_read_search on the binaries.\n\n"
           "2) One-off fix for an installed binary:\n"
-          "   sudo setcap cap_sys_rawio,cap_dac_read_search+ep /usr/bin/crystaldiskinfo\n\n"
+          "   sudo setcap cap_sys_admin,cap_sys_rawio,cap_dac_read_search+ep /usr/bin/crystaldiskinfo\n\n"
           "3) Add your account to the disk group and log in again:\n"
           "   sudo usermod -aG disk $USER\n\n"
           "4) Or just run it as root:\n"
           "   sudo crystaldiskinfo\n\n"
           "Help > Run as root (pkexec) can do option 4 for you.",
           u8"读取 SMART 需要原始设备访问权限。可选以下任一方式：\n\n"
-          "1) 重新安装 .deb（v0.1.4+）：postinst 会为程序设置\n"
-          "   cap_sys_rawio,cap_dac_read_search 能力。\n\n"
+          "1) 重新安装 .deb（v0.1.5+）：postinst 会为程序设置\n"
+          "   cap_sys_admin,cap_sys_rawio,cap_dac_read_search 能力。\n\n"
           "2) 对已安装的程序一次性赋权：\n"
-          "   sudo setcap cap_sys_rawio,cap_dac_read_search+ep /usr/bin/crystaldiskinfo\n\n"
+          "   sudo setcap cap_sys_admin,cap_sys_rawio,cap_dac_read_search+ep /usr/bin/crystaldiskinfo\n\n"
           "3) 将当前账户加入 disk 组并重新登录：\n"
           "   sudo usermod -aG disk $USER\n\n"
           "4) 或直接用 root 运行：\n"

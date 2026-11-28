@@ -15,6 +15,9 @@ std::string readSysfsText(const std::string& path, const std::string& fallback =
 std::uint16_t readLe16(const std::uint8_t* p);
 std::uint64_t readLe64(const std::uint8_t* p);
 
+// Extract the namespace id from /dev/nvme0n1 (returns 1 when absent).
+std::uint32_t nvmeNamespaceId(const std::string& path);
+
 // IDENTIFY strings are word-swapped ASCII pairs, padded with spaces/NULs.
 std::string decodeIdentifyString(const unsigned char* data, std::size_t len);
 

@@ -7,10 +7,11 @@ set -e
 
 for bin in /usr/bin/crystaldiskinfo-cli /usr/bin/crystaldiskinfo; do
     if [ -x "$bin" ]; then
-        # CAP_SYS_RAWIO allows SG_IO ioctls; CAP_DAC_READ_SEARCH allows opening
-        # /dev/nvmeXnY and /dev/sdX even when the user is not in the disk group.
+        # CAP_SYS_RAWIO allows SG_IO for ATA; CAP_DAC_READ_SEARCH allows
+        # opening block devices for non-root users; CAP_SYS_ADMIN is required
+        # by the kernel for NVMe admin ioctls (SMART/Identify log pages).
         command -v setcap >/dev/null 2>&1 && \
-            setcap cap_sys_rawio,cap_dac_read_search+ep "$bin" || true
+            setcap cap_sys_admin,cap_sys_rawio,cap_dac_read_search+ep "$bin" || true
     fi
 done
 
