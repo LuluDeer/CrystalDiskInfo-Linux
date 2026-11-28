@@ -6,30 +6,30 @@ schema_version: 1
 profiles:
   qt5-compat:
     qt_major: 5
-    qt_version: "5.15.2"
-    aqt_modules: [qtbase]
-    glibc_baseline: "2.17"
-    containers:
-      x86_64: quay.io/pypa/manylinux2014_x86_64
-      arm64: arm64v8/ubuntu:22.04
-    qt_source:
-      x86_64: aqtinstall 5.15.2 gcc_64
-      arm64: distro qtbase5-dev
-    qt_linked_modules: [QtCore, QtGui, QtWidgets]
-    notes:
-      - "No QML/QtQuick, animations, shadows or GPU-specific code paths."
-      - "AppImage plus .tar.xz fallback for systems without FUSE."
-
-  qt6-modern:
-    qt_major: 6
-    qt_version: "6.6.3"
-    aqt_modules: [qtbase]
+    qt_version: "5.15.3"
+    aqt_modules: []
     glibc_baseline: "2.35"
     containers:
       x86_64: ubuntu:22.04
       arm64: arm64v8/ubuntu:22.04
     qt_source:
-      x86_64: aqtinstall 6.6.3 gcc_64
+      x86_64: distro qtbase5-dev
+      arm64: distro qtbase5-dev
+    qt_linked_modules: [QtCore, QtGui, QtWidgets]
+    notes:
+      - "No QML/QtQuick, animations, shadows or GPU-specific code paths."
+      - "AppImage plus .tar.xz fallback on x86_64; tar.xz only on arm64 (QEMU cannot run the aarch64 AppImage runtime)."
+
+  qt6-modern:
+    qt_major: 6
+    qt_version: "6.6.3"
+    aqt_modules: []
+    glibc_baseline: "2.35"
+    containers:
+      x86_64: ubuntu:22.04
+      arm64: arm64v8/ubuntu:22.04
+    qt_source:
+      x86_64: distro qt6-base-dev
       arm64: distro qt6-base-dev
     qt_linked_modules: [QtCore, QtGui, QtWidgets]
     notes:

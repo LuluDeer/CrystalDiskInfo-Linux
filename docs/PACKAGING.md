@@ -80,15 +80,13 @@ CI 在 Alpine 容器中原生构建（QEMU 负责非 x86_64 架构），利用 A
 ```
 crystaldiskinfo-x86_64-qt5.AppImage
 crystaldiskinfo-x86_64-qt5.tar.xz
-crystaldiskinfo-arm64-qt5.AppImage
 crystaldiskinfo-arm64-qt5.tar.xz
 crystaldiskinfo-x86_64-qt6.AppImage
 crystaldiskinfo-x86_64-qt6.tar.xz
-crystaldiskinfo-arm64-qt6.AppImage
 crystaldiskinfo-arm64-qt6.tar.xz
 ```
 
-Qt5 兼容档使用 glibc 2.17 容器和 Qt 5.15.2；Qt6 现代档使用 glibc 2.35 容器（Ubuntu 22.04）和 Qt 6.6.3。x86_64 通过 `aqtinstall` 安装官方 Qt 二进制；arm64 没有对应的官方 Qt 5.15.2 / 6.6.3 aqt 包，改用发行版 `qtbase5-dev` / `qt6-base-dev`，因此 arm64 AppImage 的 glibc 基线为 2.35。两者都用 `linuxdeploy` + `linuxdeploy-plugin-qt` 生成 AppImage，再从 AppDir 打包 `.tar.xz` 兜底包。容器镜像和 Qt 版本集中在 `linux/packaging/appimage/appimage.yml`。
+全部 AppImage 构建都在 Ubuntu 22.04 容器里使用发行版 Qt 开发包（Qt5：`qtbase5-dev`；Qt6：`qt6-base-dev`），官方 aqt 二进制缺少 gcc_arm64 版本，且 manylinux2014 缺少 Qt 插件依赖的 X11 运行库。x86_64 用 `linuxdeploy` + `linuxdeploy-plugin-qt` 生成 AppImage；arm64 在 QEMU 下无法执行 aarch64 AppImage runtime，只发布 `.tar.xz` 兜底包（随包携带 Qt 动态库并设置 rpath）。这些配置集中在 `linux/packaging/appimage/appimage.yml`。
 
 ## CI 发布流程
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build a Qt Widgets AppImage and a .tar.xz fallback entirely inside a
 # container. No locally installed Qt, cmake toolchain or musl is required.
+# x86_64 produces both formats; arm64 produces the tar.xz fallback only
+# because QEMU cannot execute the aarch64 AppImage runtime.
 set -euo pipefail
 
 usage() {
@@ -36,7 +38,7 @@ output_rel="${3:-dist}"
 
 case "${flavor}" in
     qt5-compat)
-        qt_version="5.15.2"
+        qt_version="5.15.3"
         base_image="${QT5_IMAGE:-quay.io/pypa/manylinux2014_x86_64}"
         ;;
     qt6-modern)
@@ -54,11 +56,10 @@ case "${arch}" in
     x86_64)
         platform="linux/amd64"
         linuxdeploy_arch="x86_64"
-        aqt_arch="gcc_64"
-        use_system_qt=0
-        if [[ "${flavor}" == "qt5-compat" ]]; then
-            base_image="${QT5_IMAGE:-quay.io/pypa/manylinux2014_x86_64}"
-        else
+        aqt_arch=""
+        use_system_qt=1
+        base_image="${QT5_IMAGE:-ubuntu:22.04}"
+        if [[ "${flavor}" == "qt6-modern" ]]; then
             base_image="${QT6_IMAGE:-ubuntu:22.04}"
         fi
         ;;
@@ -134,7 +135,7 @@ else
     fi
     apt-get install -y --no-install-recommends \
         build-essential python3 python3-pip curl ca-certificates \
-        file xz-utils libgl1-mesa-dev ${QT_APT_PKG:-}
+        file xz-utils libgl1-mesa-dev patchelf ${QT_APT_PKG:-}
     PYTHON_BIN="$(command -v python3)"
 fi
 export PATH="$(dirname "${PYTHON_BIN}"):${PATH}"
@@ -190,39 +191,58 @@ printf "%s" "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwA
 cp docs/copyright "${APPDIR}/usr/share/doc/crystaldiskinfo/copyright"
 cp linux/packaging/appimage/QtLicense.txt "${APPDIR}/usr/share/doc/crystaldiskinfo/QtLicense.txt"
 
-curl -fsSL --retry 3 \
-    -o "linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage" \
-    "${LINUXDEPLOY_BASE}/linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage"
-curl -fsSL --retry 3 \
-    -o "linuxdeploy-plugin-qt-${LINUXDEPLOY_ARCH}.AppImage" \
-    "${QT_PLUGIN_BASE}/linuxdeploy-plugin-qt-${LINUXDEPLOY_ARCH}.AppImage"
-chmod +x linuxdeploy-*.AppImage
-
-export PATH="${PWD}:${PATH}"
-export LINUXDEPLOY_OUTPUT_DIR="${OUTPUT_DIR}"
 mkdir -p "${OUTPUT_DIR}"
 
-./linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage \
-    --appdir "${APPDIR}" \
-    --executable "${PWD}/build-appimage/linux/gui/crystaldiskinfo" \
-    --desktop-file "${APPDIR}/usr/share/applications/crystaldiskinfo.desktop" \
-    --icon-file "${APPDIR}/usr/share/icons/hicolor/256x256/apps/crystaldiskinfo.png" \
-    --plugin qt \
-    --output appimage
+# Both branches need the binary inside the AppDir.
+cp "${PWD}/build-appimage/linux/gui/crystaldiskinfo" "${APPDIR}/usr/bin/"
 
-generated_appimage="$(find "${OUTPUT_DIR}" -maxdepth 1 -type f -name "*.AppImage" | head -n 1)"
-if [ -z "${generated_appimage}" ]; then
-    echo "error: linuxdeploy did not produce an AppImage" >&2
-    exit 1
+if [ "${ARCH}" = "x86_64" ]; then
+    curl -fsSL --retry 3 \
+        -o "linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage" \
+        "${LINUXDEPLOY_BASE}/linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage"
+    curl -fsSL --retry 3 \
+        -o "linuxdeploy-plugin-qt-${LINUXDEPLOY_ARCH}.AppImage" \
+        "${QT_PLUGIN_BASE}/linuxdeploy-plugin-qt-${LINUXDEPLOY_ARCH}.AppImage"
+    chmod +x linuxdeploy-*.AppImage
+
+    export PATH="${PWD}:${PATH}"
+    export LINUXDEPLOY_OUTPUT_DIR="${OUTPUT_DIR}"
+
+    ./linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage \
+        --appdir "${APPDIR}" \
+        --executable "${APPDIR}/usr/bin/crystaldiskinfo" \
+        --desktop-file "${APPDIR}/usr/share/applications/crystaldiskinfo.desktop" \
+        --icon-file "${APPDIR}/usr/share/icons/hicolor/256x256/apps/crystaldiskinfo.png" \
+        --plugin qt \
+        --output appimage
+
+    generated_appimage="$(find "${OUTPUT_DIR}" -maxdepth 1 -type f -name "*.AppImage" | head -n 1)"
+    if [ -z "${generated_appimage}" ]; then
+        echo "error: linuxdeploy did not produce an AppImage" >&2
+        exit 1
+    fi
+    mv "${generated_appimage}" "${OUTPUT_DIR}/crystaldiskinfo-${ARCH}-${FLAVOR}.AppImage"
+else
+    # QEMU cannot execute the aarch64 AppImage runtime, so ship the portable
+    # tar.xz fallback with the distribution Qt libraries bundled instead.
+    if [ "${FLAVOR}" = "qt5-compat" ]; then
+        find /usr/lib/aarch64-linux-gnu -maxdepth 1 -name 'libQt5*.so*' \
+            -exec cp -P {} "${APPDIR}/usr/lib/" \;
+    else
+        find /usr/lib/aarch64-linux-gnu -maxdepth 1 -name 'libQt6*.so*' \
+            -exec cp -P {} "${APPDIR}/usr/lib/" \;
+    fi
+    patchelf --set-rpath '$ORIGIN/../lib' "${APPDIR}/usr/bin/crystaldiskinfo"
 fi
-mv "${generated_appimage}" "${OUTPUT_DIR}/crystaldiskinfo-${ARCH}-${FLAVOR}.AppImage"
 
 tar -cJf "${OUTPUT_DIR}/crystaldiskinfo-${ARCH}-${FLAVOR}.tar.xz" \
     -C "${APPDIR}" \
     usr/bin usr/lib usr/share/applications usr/share/icons usr/share/doc
 
-file "${OUTPUT_DIR}/crystaldiskinfo-${ARCH}-${FLAVOR}.AppImage"
 file "${OUTPUT_DIR}/crystaldiskinfo-${ARCH}-${FLAVOR}.tar.xz"
+if [ -f "${OUTPUT_DIR}/crystaldiskinfo-${ARCH}-${FLAVOR}.AppImage" ]; then
+    file "${OUTPUT_DIR}/crystaldiskinfo-${ARCH}-${FLAVOR}.AppImage"
+fi
 '
 
 echo "AppImage artifacts written to ${repo_root}/${output_rel}"

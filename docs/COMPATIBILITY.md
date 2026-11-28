@@ -34,7 +34,7 @@ CrystalDiskInfo-Linux 优先保证 CLI 可用，再为 GUI 提供 Qt5/Qt6 两档
 
 | 档位 | Qt | glibc 基线 | 链接模块 | 适用场景 |
 |---|---|---|---|---|
-| 兼容档 | Qt 5.15.2 | 2.17（x86_64）/ 2.35（arm64） | QtCore / QtGui / QtWidgets | 老机器、512 MB 内存、软件渲染 |
+| 兼容档 | Qt 5.15.3 | 2.35（x86_64 / arm64） | QtCore / QtGui / QtWidgets | 主流发行版、512 MB 内存、软件渲染 |
 | 现代档 | Qt 6.6.3 | 2.35 | QtCore / QtGui / QtWidgets | 当前主流发行版 |
 
 两档共用同一套源码和 UI，不维护两套界面。GUI 不使用 QML/QtQuick、动画、阴影、GPU 加速或硬件特效。256 MB 及以下内存、没有 X11/Wayland 的机器请直接使用 CLI。
