@@ -45,7 +45,7 @@ CrystalDiskInfo-Linux 优先保证 CLI 可用，再为 GUI 提供 Qt5/Qt6 两档
 - `crystaldiskinfo-common` 为 `Architecture: all`，包含文档、许可和 udev 规则。
 - `postinst` 使用 `command -v setcap && setcap ... || true` 模式；缺少 `setcap` 时用 `sudo` 兜底。
 - udev 规则只针对整块 `sd*`、`hd*`、`vd*`、`nvme*` 设备，排除分区、loop、RAM、光驱和软件 RAID 节点。
-- AppImage 同时发布 `.tar.xz`；没有 FUSE 或无法挂载 squashfs 的系统解压即用。
+- GUI 便携包使用 `.tar.xz`，随包携带 Qt 动态库并设置 rpath，解压即用，不依赖 AppImage/FUSE。
 - Qt 动态库随 AppImage/tar.xz 分发，许可与源码获取说明见 `docs/copyright` 和 `linux/packaging/appimage/QtLicense.txt`。
 
 ## 权限前提

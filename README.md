@@ -45,9 +45,7 @@ cmake --build build-gui -j
 |---|---|---|
 | Static CLI ELF | x86_64 / aarch64 / armv7 / i686 | musl, kernel ≥ 2.6.39 |
 | `.deb` | amd64 / arm64 / armhf / i386 / riscv64 | see [docs/COMPATIBILITY.md](./docs/COMPATIBILITY.md) |
-| GUI AppImage (Qt 5, x86_64) | x86_64 | glibc ≥ 2.35 |
-| GUI AppImage (Qt 6, x86_64) | x86_64 | glibc ≥ 2.35 |
-| GUI tar.xz fallback | x86_64 / arm64 | glibc ≥ 2.35 |
+| GUI portable tar.xz (Qt 5 / Qt 6) | x86_64 / arm64 | glibc ≥ 2.35 |
 
 Installation and packaging details: [docs/INSTALL.md](./docs/INSTALL.md), [docs/PACKAGING.md](./docs/PACKAGING.md).
 

@@ -18,7 +18,7 @@ profiles:
     qt_linked_modules: [QtCore, QtGui, QtWidgets]
     notes:
       - "No QML/QtQuick, animations, shadows or GPU-specific code paths."
-      - "AppImage plus .tar.xz fallback on x86_64; tar.xz only on arm64 (QEMU cannot run the aarch64 AppImage runtime)."
+      - "Portable tar.xz bundles Qt libraries with an rpath; no AppImage runtime needed."
 
   qt6-modern:
     qt_major: 6
@@ -47,5 +47,4 @@ architectures:
     platform: arm64
 
 artifacts:
-  appimage: "crystaldiskinfo-<arch>-<profile>.AppImage"
-  fallback: "crystaldiskinfo-<arch>-<profile>.tar.xz"
+  portable: "crystaldiskinfo-<arch>-<profile>.tar.xz"
