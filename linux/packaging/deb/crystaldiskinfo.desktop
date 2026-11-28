@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CrystalDiskInfo
+GenericName=Disk SMART Monitor
+Comment=View disk health, temperature and SMART attributes
+Exec=crystaldiskinfo
+Icon=crystaldiskinfo
+Categories=System;Monitor;
+Terminal=false
+StartupNotify=false

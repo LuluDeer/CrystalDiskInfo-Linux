@@ -11,10 +11,10 @@ endif()
 set(CPACK_GENERATOR "DEB")
 set(CPACK_PACKAGE_NAME "crystaldiskinfo")
 set(CPACK_PACKAGE_VENDOR "CrystalDiskInfo-Linux")
-set(CPACK_PACKAGE_VERSION "0.1.1")
+set(CPACK_PACKAGE_VERSION "0.1.2")
 set(CPACK_PACKAGE_VERSION_MAJOR "0")
 set(CPACK_PACKAGE_VERSION_MINOR "1")
-set(CPACK_PACKAGE_VERSION_PATCH "1")
+set(CPACK_PACKAGE_VERSION_PATCH "2")
 set(CPACK_PACKAGE_CONTACT "CrystalDiskInfo-Linux maintainers <maintainers@example.invalid>")
 set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/CrystalDiskInfo/CrystalDiskInfo-Linux")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Disk SMART health monitor for Linux")
@@ -123,6 +123,19 @@ install(
     DESTINATION /lib/udev/rules.d
     RENAME 99-crystaldiskinfo.rules
     COMPONENT common
+)
+
+# Desktop entry and icon for the GUI package.
+install(
+    FILES "${_cdi_deb_dir}/crystaldiskinfo.desktop"
+    DESTINATION share/applications
+    COMPONENT gui
+)
+install(
+    FILES "${_cdi_deb_dir}/crystaldiskinfo.png"
+    DESTINATION share/icons/hicolor/256x256/apps
+    RENAME crystaldiskinfo.png
+    COMPONENT gui
 )
 
 # control.in is the reviewed source template for the generated DEB control
