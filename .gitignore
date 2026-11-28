@@ -37,3 +37,6 @@ build-*/
 compile_commands.json
 
 aqtinstall.log
+
+# GUI desktop icon needed by the deb package
+!linux/packaging/deb/crystaldiskinfo.png
