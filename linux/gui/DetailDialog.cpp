@@ -112,11 +112,11 @@ void DetailDialog::rebuildUi()
     addField(Key::TotalHostReads, cdi_gui::i18n::byteCountText(m_data.host_reads_bytes),
              false, QColor(), m_data.host_reads_bytes == 0
                                    ? QString()
-                                   : cdi_gui::i18n::exactBytesText(m_data.host_reads_bytes));
+                                   : cdi_gui::i18n::byteDetailsTooltip(m_data.host_reads_bytes));
     addField(Key::TotalHostWrites, cdi_gui::i18n::byteCountText(m_data.host_writes_bytes),
              false, QColor(), m_data.host_writes_bytes == 0
                                    ? QString()
-                                   : cdi_gui::i18n::exactBytesText(m_data.host_writes_bytes));
+                                   : cdi_gui::i18n::byteDetailsTooltip(m_data.host_writes_bytes));
     addField(Key::RotationRate, cdi_gui::i18n::rotationRateText(m_data.rotation_rate));
     addField(Key::PowerOnCount, cdi_gui::i18n::countText(m_data.power_on_count));
     addField(Key::PowerOnHours, cdi_gui::i18n::hoursText(m_data.power_on_hours));
@@ -127,50 +127,38 @@ void DetailDialog::rebuildUi()
     addField(Key::LabelTemperature, cdi_gui::i18n::temperatureText(m_data.temperature_c));
 
     auto* table = new QTableWidget(this);
-    const bool nvme = m_data.device.bus == cdi::Bus::Nvme;
-    const int columns = nvme ? 3 : 7;
-    table->setColumnCount(columns);
+    table->setColumnCount(6);
 
     QStringList headers;
     headers << cdi_gui::i18n::tr(Key::TableId)
-            << cdi_gui::i18n::tr(Key::TableAttributeName);
-    if (!nvme) {
-        headers << cdi_gui::i18n::tr(Key::TableCurrent)
-                << cdi_gui::i18n::tr(Key::TableWorst)
-                << cdi_gui::i18n::tr(Key::TableThreshold);
-    }
-    headers << cdi_gui::i18n::tr(Key::TableRawValues);
-    if (!nvme)
-        headers << cdi_gui::i18n::tr(Key::TableStatus);
+            << cdi_gui::i18n::tr(Key::TableAttributeName)
+            << cdi_gui::i18n::tr(Key::TableCurrent)
+            << cdi_gui::i18n::tr(Key::TableWorst)
+            << cdi_gui::i18n::tr(Key::TableThreshold)
+            << cdi_gui::i18n::tr(Key::TableRawValues);
     table->setHorizontalHeaderLabels(headers);
 
     table->verticalHeader()->setVisible(false);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setAlternatingRowColors(false);
-    table->horizontalHeader()->setMinimumSectionSize(56);
-    table->setColumnWidth(0, 58);
+    table->horizontalHeader()->setMinimumSectionSize(40);
+    table->setColumnWidth(0, 50);
+    table->setColumnWidth(2, 90);
+    table->setColumnWidth(3, 90);
+    table->setColumnWidth(4, 90);
+    table->setColumnWidth(5, 180);
     table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    if (nvme) {
-        table->setColumnWidth(2, 220);
-    } else {
-        table->horizontalHeaderItem(3)->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
-        table->horizontalHeaderItem(4)->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
-        table->setColumnWidth(2, 86);
-        table->setColumnWidth(3, 78);
-        table->setColumnWidth(4, 86);
-        table->setColumnWidth(5, 180);
-        table->setColumnWidth(6, 100);
-    }
 
     table->clearSpans();
     if (m_data.attributes.empty()) {
         table->setRowCount(1);
-        table->setSpan(0, 0, 1, columns);
+        table->setSpan(0, 0, 1, 6);
         auto* hint = new QTableWidgetItem(cdi_gui::i18n::tr(Key::DetailNoAttributes));
         hint->setForeground(QBrush(QColor(QStringLiteral("#777777"))));
         table->setItem(0, 0, hint);
     } else {
+        const bool nvme = m_data.device.bus == cdi::Bus::Nvme;
         const int rows = static_cast<int>(m_data.attributes.size());
         table->setRowCount(rows);
         for (int row = 0; row < rows; ++row) {
@@ -178,33 +166,28 @@ void DetailDialog::rebuildUi()
 
             auto* idItem = new QTableWidgetItem(cdi_gui::i18n::smartIdText(attr.id));
             auto* nameItem = new QTableWidgetItem(cdi_gui::i18n::smartAttributeName(attr, nvme));
+            auto* currentItem = new QTableWidgetItem(cdi_gui::i18n::smartCurrentText(attr, nvme));
+            auto* worstItem = new QTableWidgetItem(cdi_gui::i18n::smartWorstText(attr, nvme));
+            auto* thresholdItem = new QTableWidgetItem(
+                cdi_gui::i18n::smartThresholdText(attr, nvme, m_data.attributes));
             auto* rawItem = new QTableWidgetItem(cdi_gui::i18n::smartRawText(attr.raw));
+
+            if (!nvme) {
+                worstItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
+                thresholdItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
+            }
             idItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
+            currentItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
+            worstItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
+            thresholdItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
             rawItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
 
             table->setItem(row, 0, idItem);
             table->setItem(row, 1, nameItem);
-            if (nvme) {
-                table->setItem(row, 2, rawItem);
-                continue;
-            }
-
-            auto* currentItem = new QTableWidgetItem(
-                attr.normalized < 0 ? cdi_gui::i18n::naText() : QString::number(attr.normalized));
-            auto* worstItem = new QTableWidgetItem(QStringLiteral("-"));
-            auto* thresholdItem = new QTableWidgetItem(QStringLiteral("-"));
-            auto* statusItem = new QTableWidgetItem(cdi_gui::i18n::healthName(attr.status));
-
-            worstItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
-            thresholdItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
-            currentItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
-            statusItem->setForeground(QBrush(statusColor(attr.status)));
-
             table->setItem(row, 2, currentItem);
             table->setItem(row, 3, worstItem);
             table->setItem(row, 4, thresholdItem);
             table->setItem(row, 5, rawItem);
-            table->setItem(row, 6, statusItem);
         }
     }
 

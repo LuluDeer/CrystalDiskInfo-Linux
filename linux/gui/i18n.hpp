@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include <cdi/cdi.hpp>   // core data types (Health / Bus / SmartData)
 
@@ -45,8 +46,8 @@ enum class Key {
     Capacity, Life, LifePercent, TotalHostReads, TotalHostWrites,
     RotationRate, SsdText, PowerOnCount, PowerOnHours,
     DriveLetter, Standard, Features,
-    UnitGB, ExactBytes,
-    RpmText, HoursText, TemperatureValue,
+    UnitGB, UnitTB, ExactBytes, ByteDetails,
+    RpmText, HoursText, HoursDaysText, TemperatureValue,
     DetailTitle, DetailNoAttributes,
     TableId, TableAttributeName, TableCurrent, TableWorst, TableThreshold,
     TableRawValues, TableStatus,
@@ -133,9 +134,12 @@ inline const Entry& entry(Key key)
         { "Standard", u8"标准" },                                                // Standard
         { "Features", u8"特性" },                                                // Features
         { "%1 GB", u8"%1 GB" },                                                  // UnitGB
+        { "%1 TB", u8"%1 TB" },                                                  // UnitTB
         { "%1 bytes", u8"%1 字节" },                                             // ExactBytes
+        { "%1 GB\n%2", u8"%1 GB\n%2" },                                          // ByteDetails
         { "%1 RPM", u8"%1 RPM" },                                                // RpmText
         { "%1 h", u8"%1 小时" },                                                 // HoursText
+        { "%1 hours (%2 days)", u8"%1 小时 (%2 天)" },                           // HoursDaysText
         { "%1 °C", u8"%1 °C" },                                                  // TemperatureValue
         { "Disk details - %1", u8"磁盘详情 - %1" },                              // DetailTitle
         { "No SMART attributes available", u8"没有可用的 SMART 属性" },          // DetailNoAttributes
@@ -289,12 +293,20 @@ inline QString byteCountText(std::uint64_t bytes)
     if (bytes == 0)
         return naText();
     const double gb = static_cast<double>(bytes) / 1000000000.0;
+    if (gb >= 1000.0)
+        return tr(Key::UnitTB).arg(QString::number(gb / 1000.0, 'f', 2));
     return tr(Key::UnitGB).arg(QString::number(gb, 'f', 1));
 }
 
 inline QString exactBytesText(std::uint64_t bytes)
 {
     return tr(Key::ExactBytes).arg(QString::number(static_cast<qulonglong>(bytes)));
+}
+
+inline QString byteDetailsTooltip(std::uint64_t bytes)
+{
+    const double gb = static_cast<double>(bytes) / 1000000000.0;
+    return tr(Key::ByteDetails).arg(QString::number(gb, 'f', 2), exactBytesText(bytes));
 }
 
 inline QString lifeText(int percent)
@@ -320,8 +332,14 @@ inline QString countText(std::uint64_t count)
 
 inline QString hoursText(std::uint64_t hours)
 {
-    return hours == 0 ? naText()
-                      : tr(Key::HoursText).arg(QString::number(static_cast<qulonglong>(hours)));
+    if (hours == 0)
+        return naText();
+    const QString hourCount = QString::number(static_cast<qulonglong>(hours));
+    if (hours > 24) {
+        return tr(Key::HoursDaysText)
+            .arg(hourCount, QString::number(static_cast<double>(hours) / 24.0, 'f', 1));
+    }
+    return tr(Key::HoursText).arg(hourCount);
 }
 
 inline QString temperatureText(int celsius)
@@ -348,6 +366,48 @@ inline QString smartRawText(std::uint64_t raw)
     return QString::number(static_cast<qulonglong>(raw), 16)
         .toUpper()
         .rightJustified(16, QLatin1Char('0'));
+}
+
+inline QString smartCurrentText(const cdi::SmartAttribute& attr, bool nvme)
+{
+    if (!nvme)
+        return attr.normalized < 0 ? naText() : QString::number(attr.normalized);
+
+    switch (attr.id) {
+    case 0x01:
+        if (attr.normalized >= 0)
+            return QString::number(attr.normalized);
+        return attr.raw == 0 ? QStringLiteral("100") : QStringLiteral("0");
+    case 0x03:
+        return attr.normalized < 0 ? naText() : QString::number(attr.normalized);
+    case 0x05:
+        return attr.raw <= 100 ? QString::number(100 - static_cast<int>(attr.raw)) : naText();
+    default:
+        return naText();
+    }
+}
+
+inline QString smartWorstText(const cdi::SmartAttribute& attr, bool nvme)
+{
+    if (!nvme)
+        return QStringLiteral("-");
+    return attr.id == 0x01 ? QStringLiteral("100") : naText();
+}
+
+inline QString smartThresholdText(const cdi::SmartAttribute& attr, bool nvme,
+                                  const std::vector<cdi::SmartAttribute>& attrs)
+{
+    if (!nvme)
+        return QStringLiteral("-");
+    if (attr.id == 0x01)
+        return QStringLiteral("0");
+    if (attr.id == 0x03) {
+        for (const cdi::SmartAttribute& other : attrs) {
+            if (other.id == 0x04)
+                return QString::number(static_cast<qulonglong>(other.raw));
+        }
+    }
+    return naText();
 }
 
 inline QString healthName(cdi::Health h)
