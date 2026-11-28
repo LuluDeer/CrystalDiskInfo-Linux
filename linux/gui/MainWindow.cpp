@@ -87,12 +87,12 @@ void applyTextColor(QLabel* label, const QColor& color)
 
 QString repositoryUrl()
 {
-    return QStringLiteral("https://github.com/LuluDeer/CrystalDiskInfo-Linux");
+    return QStringLiteral("https://github.com/LuluDeer/CrystalDiskInfo-Linux-Native");
 }
 
 QString documentationUrl()
 {
-    return QStringLiteral("https://github.com/LuluDeer/CrystalDiskInfo-Linux/blob/master/docs/INSTALL.md");
+    return QStringLiteral("https://github.com/LuluDeer/CrystalDiskInfo-Linux-Native/blob/main/docs/INSTALL.md");
 }
 
 } // namespace

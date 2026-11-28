@@ -1,8 +1,10 @@
 [英语](./README.md) | [日语](./README.ja.md) | 简体中文
 
-# CrystalDiskInfo — Linux 分支
+# CrystalDiskInfo — Linux 原生版
 
-> **分支说明**：本仓库 fork 自 [hiyohiyo/CrystalDiskInfo](https://github.com/hiyohiyo/CrystalDiskInfo)，原作者 hiyohiyo，MIT 协议。上游 Windows/MFC 源码**保持原样**，方便以后合并上游更新；git remote `upstream` 已指向原仓库。本分支新增了原生 Linux 实现与多架构安装包。
+> **正式发布仓库**：[LuluDeer/CrystalDiskInfo-Linux-Native](https://github.com/LuluDeer/CrystalDiskInfo-Linux-Native) —— Linux 实现的独立项目主页，包含 Release 与安装包。在 GitHub 搜索 `CrystalDiskInfo Linux` 即可找到。
+
+> **分支说明**：用于同步上游的 fork 位于 [LuluDeer/CrystalDiskInfo-Linux](https://github.com/LuluDeer/CrystalDiskInfo-Linux)，它 fork 自 [hiyohiyo/CrystalDiskInfo](https://github.com/hiyohiyo/CrystalDiskInfo)，原作者 hiyohiyo，MIT 协议。上游 Windows/MFC 源码**保持原样**，方便以后合并上游更新；git remote `upstream` 已指向原仓库。本分支新增了原生 Linux 实现与多架构安装包。
 
 ## 本分支新增内容
 

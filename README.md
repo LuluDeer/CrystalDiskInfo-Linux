@@ -1,8 +1,10 @@
 [English](./README.md) | [日本語](./README.ja.md) | [简体中文](./README.sc.md)
 
-# CrystalDiskInfo — Linux fork
+# CrystalDiskInfo — Linux native build
 
-> **Fork notice.** This repository is a fork of [hiyohiyo/CrystalDiskInfo](https://github.com/hiyohiyo/CrystalDiskInfo) by hiyohiyo, distributed under the MIT License. The original Windows/MFC source is kept **unchanged** so upstream updates can still be merged; the git remote `upstream` already points to the original repository. This fork adds a native Linux implementation and multi-architecture packages.
+> **Official release repository:** [LuluDeer/CrystalDiskInfo-Linux-Native](https://github.com/LuluDeer/CrystalDiskInfo-Linux-Native) — this is the standalone project page for the Linux implementation, with releases and packages. Search for `CrystalDiskInfo Linux` on GitHub to find it.
+
+> **Fork notice.** The upstream-sync fork lives at [LuluDeer/CrystalDiskInfo-Linux](https://github.com/LuluDeer/CrystalDiskInfo-Linux), a fork of [hiyohiyo/CrystalDiskInfo](https://github.com/hiyohiyo/CrystalDiskInfo) by hiyohiyo, distributed under the MIT License. The original Windows/MFC source is kept **unchanged** so upstream updates can still be merged; the git remote `upstream` already points to the original repository. This fork adds a native Linux implementation and multi-architecture packages.
 
 ## What this fork adds
 
