@@ -53,3 +53,7 @@ CrystalDiskInfo-Linux 优先保证 CLI 可用，再为 GUI 提供 Qt5/Qt6 两档
 SMART 读取需要 `CAP_SYS_RAWIO` 或 root。deb 安装会尝试 `setcap cap_sys_admin,cap_sys_rawio,cap_dac_read_search+ep`，udev 规则把整块盘设备节点交给 `disk` 组；普通用户加入该组后重新登录即可免 `sudo`。没有这些条件时，所有 CLI 命令都可以前面加 `sudo`。
 
 v0.1.7 起 CLI/GUI 显示与 Windows 版对齐的字段：容量、主机总读/写量、通电次数、转速、接口/传输模式/标准/特性、挂载点和寿命百分比；NVMe SMART 属性使用 Windows 版 ID 01–0F。Unsafe Shutdowns 与 Error Information Log Entries 仅作信息项，不再影响总健康；真正影响健康的是 Critical Warning、Percentage Used、Available Spare 与 Media/Data Integrity Errors。
+
+v0.1.10 起 GUI 对 NVMe 的 ATA 风格 Current/Worst/Threshold 列显示 `—` 并注明“NVMe SMART 没有这些字段”；`N/A` 只用于设备确实未上报的数据。顶部健康值显示剩余寿命，SMART 表 ID 05 的当前值显示已用百分比。Help 菜单新增 GitHub 仓库与使用说明入口。
+
+v0.1.11 起 GUI 内置 10 种界面语言：English、简体中文、日本語、한국어、Deutsch、Français、Español、Русский、Português、繁體中文；在 Language 菜单或 Settings 中切换后立即刷新当前窗口。

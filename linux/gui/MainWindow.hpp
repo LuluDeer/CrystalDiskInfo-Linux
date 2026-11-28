@@ -32,6 +32,8 @@ private slots:
     void openDetails();
     void selectPreviousDevice();
     void selectNextDevice();
+    void openGitHub();
+    void openProjectDocs();
 
 private:
     enum class StatusKind { Ready, DisksFound, ReadFailed, Selected };
@@ -51,6 +53,7 @@ private:
     void fillSmartTable(QTableWidget* table, const cdi::SmartData* data);
     void showStatus(StatusKind kind, const QString& detail = QString());
     void setLanguage(const QString& code);
+    void openHelpUrl(const QString& url);
     void selectDevice(int index);
     int currentIndex();
 
@@ -69,8 +72,9 @@ private:
     QAction* m_permissionAction = nullptr;
     QAction* m_rootAction = nullptr;
     QAction* m_aboutAction = nullptr;
-    QAction* m_englishAction = nullptr;
-    QAction* m_chineseAction = nullptr;
+    QAction* m_githubAction = nullptr;
+    QAction* m_docsAction = nullptr;
+    std::vector<QAction*> m_languageActions;
 
     QTableWidget* m_table = nullptr;
     QTimer* m_timer = nullptr;

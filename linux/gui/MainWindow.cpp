@@ -11,6 +11,7 @@
 #include <QBrush>
 #include <QColor>
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QDialog>
 #include <QFont>
 #include <QFormLayout>
@@ -33,6 +34,7 @@
 #include <QStringList>
 #include <QTableWidget>
 #include <QTableWidgetItem>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -81,6 +83,16 @@ void applyTextColor(QLabel* label, const QColor& color)
     QPalette palette = label->palette();
     palette.setColor(QPalette::WindowText, color);
     label->setPalette(palette);
+}
+
+QString repositoryUrl()
+{
+    return QStringLiteral("https://github.com/LuluDeer/CrystalDiskInfo-Linux");
+}
+
+QString documentationUrl()
+{
+    return QStringLiteral("https://github.com/LuluDeer/CrystalDiskInfo-Linux/blob/master/docs/INSTALL.md");
 }
 
 } // namespace
@@ -173,18 +185,22 @@ void MainWindow::buildMenus()
     m_helpMenu->addSeparator();
     m_aboutAction = m_helpMenu->addAction(QString());
     connect(m_aboutAction, &QAction::triggered, this, &MainWindow::showAbout);
+    m_helpMenu->addSeparator();
+    m_githubAction = m_helpMenu->addAction(QString());
+    connect(m_githubAction, &QAction::triggered, this, &MainWindow::openGitHub);
+    m_docsAction = m_helpMenu->addAction(QString());
+    connect(m_docsAction, &QAction::triggered, this, &MainWindow::openProjectDocs);
 
     m_languageMenu = menuBar()->addMenu(QString());
-    m_englishAction = m_languageMenu->addAction(QString());
-    m_englishAction->setCheckable(true);
-    connect(m_englishAction, &QAction::triggered, this, [this]() {
-        setLanguage(QStringLiteral("en"));
-    });
-    m_chineseAction = m_languageMenu->addAction(QString());
-    m_chineseAction->setCheckable(true);
-    connect(m_chineseAction, &QAction::triggered, this, [this]() {
-        setLanguage(QStringLiteral("zh"));
-    });
+    for (const cdi_gui::i18n::LanguageInfo& info : cdi_gui::i18n::languageInfos()) {
+        auto* action = m_languageMenu->addAction(QString());
+        action->setCheckable(true);
+        const QString code = QString::fromLatin1(info.code);
+        connect(action, &QAction::triggered, this, [this, code]() {
+            setLanguage(code);
+        });
+        m_languageActions.push_back(action);
+    }
 
     retranslateMenus();
 }
@@ -206,20 +222,34 @@ void MainWindow::retranslateMenus()
     m_languageMenu->setTitle(cdi_gui::i18n::tr(Key::MenuLanguage));
 
     m_refreshAction->setText(cdi_gui::i18n::tr(Key::ActRefresh));
+    m_refreshAction->setStatusTip(cdi_gui::i18n::tr(Key::TipRefresh));
     m_settingsAction->setText(cdi_gui::i18n::tr(Key::ActSettings));
+    m_settingsAction->setStatusTip(cdi_gui::i18n::tr(Key::TipSettings));
     m_exitAction->setText(cdi_gui::i18n::tr(Key::ActExit));
     m_previousAction->setText(cdi_gui::i18n::tr(Key::ActPrevDisk));
+    m_previousAction->setStatusTip(cdi_gui::i18n::tr(Key::TipPrevDisk));
     m_nextAction->setText(cdi_gui::i18n::tr(Key::ActNextDisk));
+    m_nextAction->setStatusTip(cdi_gui::i18n::tr(Key::TipNextDisk));
     m_detailsAction->setText(cdi_gui::i18n::tr(Key::ActDetails));
+    m_detailsAction->setStatusTip(cdi_gui::i18n::tr(Key::TipDetails));
     m_diskRefreshAction->setText(cdi_gui::i18n::tr(Key::ActRefresh));
+    m_diskRefreshAction->setStatusTip(cdi_gui::i18n::tr(Key::TipRefresh));
     m_permissionAction->setText(cdi_gui::i18n::tr(Key::ActPermissionHelp));
+    m_permissionAction->setStatusTip(cdi_gui::i18n::tr(Key::TipPermissionHelp));
     m_rootAction->setText(cdi_gui::i18n::tr(Key::ActRunAsRoot));
+    m_rootAction->setStatusTip(cdi_gui::i18n::tr(Key::TipRunAsRoot));
     m_aboutAction->setText(cdi_gui::i18n::tr(Key::ActAbout));
+    m_githubAction->setText(cdi_gui::i18n::tr(Key::ActGitHub));
+    m_githubAction->setStatusTip(cdi_gui::i18n::tr(Key::TipGitHub));
+    m_docsAction->setText(cdi_gui::i18n::tr(Key::ActProjectDocs));
+    m_docsAction->setStatusTip(cdi_gui::i18n::tr(Key::TipProjectDocs));
 
-    m_englishAction->setText(cdi_gui::i18n::tr(Key::LangEnglish));
-    m_chineseAction->setText(cdi_gui::i18n::tr(Key::LangChinese));
-    m_englishAction->setChecked(cdi_gui::i18n::language() == cdi_gui::i18n::Language::English);
-    m_chineseAction->setChecked(cdi_gui::i18n::language() == cdi_gui::i18n::Language::Chinese);
+    const auto& languages = cdi_gui::i18n::languageInfos();
+    for (std::size_t i = 0; i < languages.size() && i < m_languageActions.size(); ++i) {
+        m_languageActions[static_cast<int>(i)]->setText(cdi_gui::i18n::tr(languages[i].labelKey));
+        m_languageActions[static_cast<int>(i)]->setChecked(
+            cdi_gui::i18n::language() == languages[i].language);
+    }
 }
 
 void MainWindow::rebuildCentralWidget()
@@ -539,6 +569,15 @@ void MainWindow::fillSmartTable(QTableWidget* table, const cdi::SmartData* data)
         if (!nvme) {
             worstItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
             thresholdItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
+        } else {
+            const QString dash = cdi_gui::i18n::notApplicableDashText();
+            const QString tip = cdi_gui::i18n::nvmeAtaFieldsTooltip();
+            if (currentItem->text() == dash)
+                currentItem->setToolTip(tip);
+            if (worstItem->text() == dash)
+                worstItem->setToolTip(tip);
+            if (thresholdItem->text() == dash)
+                thresholdItem->setToolTip(tip);
         }
         idItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
         currentItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
@@ -669,11 +708,12 @@ void MainWindow::openSettings()
 
 void MainWindow::showAbout()
 {
-    const QString languageName = (cdi_gui::i18n::language() == cdi_gui::i18n::Language::Chinese)
-        ? cdi_gui::i18n::tr(Key::LangChinese)
-        : cdi_gui::i18n::tr(Key::LangEnglish);
+    const QString languageName =
+        cdi_gui::i18n::tr(cdi_gui::i18n::languageLabelKey(cdi_gui::i18n::language()));
     const QString text = cdi_gui::i18n::tr(Key::AboutText)
-        .arg(QApplication::applicationVersion(), languageName)
+        .arg(QApplication::applicationVersion())
+        .arg(repositoryUrl())
+        .arg(languageName)
         .arg(m_intervalSeconds);
 
     QMessageBox::about(this, cdi_gui::i18n::tr(Key::AboutTitle), text);
@@ -732,4 +772,22 @@ void MainWindow::selectNextDevice()
     if (m_devices.empty())
         return;
     selectDevice((currentIndex() + 1) % static_cast<int>(m_devices.size()));
+}
+
+void MainWindow::openGitHub()
+{
+    openHelpUrl(repositoryUrl());
+}
+
+void MainWindow::openProjectDocs()
+{
+    openHelpUrl(documentationUrl());
+}
+
+void MainWindow::openHelpUrl(const QString& url)
+{
+    if (!QDesktopServices::openUrl(QUrl(url))) {
+        QMessageBox::warning(this, cdi_gui::i18n::tr(Key::OpenUrlTitle),
+                             cdi_gui::i18n::tr(Key::OpenUrlFail).arg(url));
+    }
 }

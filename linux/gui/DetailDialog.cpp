@@ -175,6 +175,15 @@ void DetailDialog::rebuildUi()
             if (!nvme) {
                 worstItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
                 thresholdItem->setToolTip(cdi_gui::i18n::tr(Key::UnavailableTooltip));
+            } else {
+                const QString dash = cdi_gui::i18n::notApplicableDashText();
+                const QString tip = cdi_gui::i18n::nvmeAtaFieldsTooltip();
+                if (currentItem->text() == dash)
+                    currentItem->setToolTip(tip);
+                if (worstItem->text() == dash)
+                    worstItem->setToolTip(tip);
+                if (thresholdItem->text() == dash)
+                    thresholdItem->setToolTip(tip);
             }
             idItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);
             currentItem->setTextAlignment(Qt::AlignVCenter | Qt::AlignRight);

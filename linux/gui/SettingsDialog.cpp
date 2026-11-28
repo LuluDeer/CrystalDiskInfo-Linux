@@ -10,6 +10,8 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include <cstddef>
+
 using cdi_gui::i18n::Key;
 using cdi_gui::i18n::tr;
 
@@ -34,9 +36,12 @@ SettingsDialog::SettingsDialog(int intervalSeconds,
     m_theme->setCurrentIndex(themeIndex >= 0 ? themeIndex : 0);
 
     m_language = new QComboBox(this);
-    m_language->addItem(QString(), QStringLiteral("en"));
-    m_language->addItem(QString(), QStringLiteral("zh"));
-    int languageIndex = m_language->findData(language);
+    const QString canonicalLanguage =
+        cdi_gui::i18n::languageCode(cdi_gui::i18n::languageFromCode(language));
+    for (const cdi_gui::i18n::LanguageInfo& info : cdi_gui::i18n::languageInfos()) {
+        m_language->addItem(QString(), QString::fromLatin1(info.code));
+    }
+    int languageIndex = m_language->findData(canonicalLanguage);
     m_language->setCurrentIndex(languageIndex >= 0 ? languageIndex : 0);
 
     m_intervalLabel = new QLabel(this);
@@ -86,8 +91,10 @@ void SettingsDialog::retranslateUi()
     m_theme->setCurrentIndex(themeIndex >= 0 ? themeIndex : 0);
 
     const QString selectedLanguage = m_language->currentData().toString();
-    m_language->setItemText(0, cdi_gui::i18n::tr(Key::LangEnglish));
-    m_language->setItemText(1, cdi_gui::i18n::tr(Key::LangChinese));
+    const auto& languages = cdi_gui::i18n::languageInfos();
+    for (int i = 0; i < static_cast<int>(languages.size()); ++i) {
+        m_language->setItemText(i, cdi_gui::i18n::tr(languages[static_cast<std::size_t>(i)].labelKey));
+    }
     const int languageIndex = m_language->findData(selectedLanguage);
     m_language->setCurrentIndex(languageIndex >= 0 ? languageIndex : 0);
 
