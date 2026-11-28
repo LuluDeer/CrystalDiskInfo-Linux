@@ -4,10 +4,9 @@ CrystalDiskInfo-Linux 通过 SMART 读取磁盘健康、温度和通电时间。
 
 | 产物 | 文件名示例 | 说明 |
 |---|---|---|
-| deb 包 | `crystaldiskinfo_0.1.1_amd64.deb` | GUI；另有 `crystaldiskinfo-cli` 与 `crystaldiskinfo-common` |
-| 静态 CLI | `crystaldiskinfo-cli-x86_64` | musl 静态 ELF，零 glibc 依赖 |
-| AppImage | `crystaldiskinfo-x86_64-qt5.AppImage` | GUI，单文件，Qt5 兼容档或 Qt6 现代档 |
-| tar.xz 兜底包 | `crystaldiskinfo-x86_64-qt5.tar.xz` | 无 FUSE 环境下解压即用，含 Qt 动态库与许可 |
+| deb 包 | `crystaldiskinfo_<版本>_<架构>.deb` | GUI；另有 `crystaldiskinfo-cli` 与 `crystaldiskinfo-common` |
+| 静态 CLI | `crystaldiskinfo-cli-<架构>` | musl 静态 ELF，零 glibc 依赖 |
+| GUI 便携包 | `crystaldiskinfo-<架构>-<qt5-compat\|qt6-modern>.tar.xz` | 解压即用，含 Qt 动态库、rpath 与许可 |
 
 ## 权限
 
@@ -69,16 +68,17 @@ crystaldiskinfo
 从 Release 下载与机器架构一致的 deb 文件。**每个二进制包都可以单独安装**；`crystaldiskinfo-common` 是可选包，提供文档、许可和 udev 规则（apt 默认会推荐安装）。GUI 自动依赖 Qt5 或 Qt6 Widgets。
 
 ```bash
+# 用通配符即可匹配当前 Release 的版本号
 # 只装 CLI（单个文件即可）
-sudo apt install ./crystaldiskinfo-cli_0.1.1_amd64.deb
+sudo apt install ./crystaldiskinfo-cli_*.deb
 
 # 只装 GUI（单个文件即可）
-sudo apt install ./crystaldiskinfo_0.1.1_amd64.deb
+sudo apt install ./crystaldiskinfo_*_amd64.deb
 
 # 可选：连同 common 一起装（文档 + udev 规则）
-sudo apt install ./crystaldiskinfo-common_0.1.1_all.deb \
-                 ./crystaldiskinfo-cli_0.1.1_amd64.deb \
-                 ./crystaldiskinfo_0.1.1_amd64.deb
+sudo apt install ./crystaldiskinfo-common_*.deb \
+                 ./crystaldiskinfo-cli_*.deb \
+                 ./crystaldiskinfo_*_amd64.deb
 
 # 依赖缺失时补齐
 sudo apt-get -f install -y
@@ -90,29 +90,18 @@ sudo apt-get -f install -y
 sudo apt-get remove crystaldiskinfo crystaldiskinfo-cli crystaldiskinfo-common
 ```
 
-## AppImage
+## GUI 便携包
+
+下载 `crystaldiskinfo-x86_64-qt5-compat.tar.xz` 或 `crystaldiskinfo-x86_64-qt6-modern.tar.xz`，并解压到当前目录：
 
 ```bash
-chmod +x crystaldiskinfo-x86_64-qt5.AppImage
-./crystaldiskinfo-x86_64-qt5.AppImage
+tar -xJf crystaldiskinfo-x86_64-qt5-compat.tar.xz
+cd usr/bin && ./crystaldiskinfo
 ```
 
-系统没有 FUSE 或无法挂载 squashfs 时：
+包内已包含 Qt 动态库、rpath、桌面文件和许可，不依赖 AppImage/FUSE，也不需要设置 `LD_LIBRARY_PATH`。
 
-```bash
-./crystaldiskinfo-x86_64-qt5.AppImage --appimage-extract-and-run
-```
-
-或者使用随发的 `.tar.xz` 兜底包：
-
-```bash
-tar -xJf crystaldiskinfo-x86_64-qt5.tar.xz
-cd crystaldiskinfo-x86_64-qt5
-export LD_LIBRARY_PATH="$PWD/usr/lib:$LD_LIBRARY_PATH"
-./usr/bin/crystaldiskinfo
-```
-
-`qt5` 兼容档面向老机器，`qt6` 现代档面向当前发行版；两者功能一致。
+`qt5-compat` 更保守，`qt6-modern` 面向当前发行版；两者功能一致。
 
 ## 静态 CLI ELF
 
