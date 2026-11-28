@@ -4,7 +4,7 @@ CrystalDiskInfo-Linux 通过 SMART 读取磁盘健康、温度和通电时间。
 
 | 产物 | 文件名示例 | 说明 |
 |---|---|---|
-| deb 包 | `crystaldiskinfo_0.1.0_amd64.deb` | GUI；另有 `crystaldiskinfo-cli` 与 `crystaldiskinfo-common` |
+| deb 包 | `crystaldiskinfo_0.1.1_amd64.deb` | GUI；另有 `crystaldiskinfo-cli` 与 `crystaldiskinfo-common` |
 | 静态 CLI | `crystaldiskinfo-cli-x86_64` | musl 静态 ELF，零 glibc 依赖 |
 | AppImage | `crystaldiskinfo-x86_64-qt5.AppImage` | GUI，单文件，Qt5 兼容档或 Qt6 现代档 |
 | tar.xz 兜底包 | `crystaldiskinfo-x86_64-qt5.tar.xz` | 无 FUSE 环境下解压即用，含 Qt 动态库与许可 |
@@ -66,14 +66,19 @@ crystaldiskinfo
 
 ## deb 安装
 
-从 Release 下载与机器架构一致的 deb 文件。CLI 需要 `crystaldiskinfo-common`；GUI 需要 `crystaldiskinfo-common`，并自动依赖 Qt5 或 Qt6 Widgets。
+从 Release 下载与机器架构一致的 deb 文件。**每个二进制包都可以单独安装**；`crystaldiskinfo-common` 是可选包，提供文档、许可和 udev 规则（apt 默认会推荐安装）。GUI 自动依赖 Qt5 或 Qt6 Widgets。
 
 ```bash
-# 只装 CLI
-sudo dpkg -i crystaldiskinfo-common_*.deb crystaldiskinfo-cli_*.deb
+# 只装 CLI（单个文件即可）
+sudo apt install ./crystaldiskinfo-cli_0.1.1_amd64.deb
 
-# CLI + GUI
-sudo dpkg -i crystaldiskinfo-common_*.deb crystaldiskinfo-cli_*.deb crystaldiskinfo_*.deb
+# 只装 GUI（单个文件即可）
+sudo apt install ./crystaldiskinfo_0.1.1_amd64.deb
+
+# 可选：连同 common 一起装（文档 + udev 规则）
+sudo apt install ./crystaldiskinfo-common_0.1.1_all.deb \
+                 ./crystaldiskinfo-cli_0.1.1_amd64.deb \
+                 ./crystaldiskinfo_0.1.1_amd64.deb
 
 # 依赖缺失时补齐
 sudo apt-get -f install -y

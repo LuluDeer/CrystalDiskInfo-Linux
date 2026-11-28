@@ -19,10 +19,13 @@ Description: @CPACK_PACKAGE_DESCRIPTION_SUMMARY@
 #
 # Package: crystaldiskinfo-cli
 # Architecture: <mapped: amd64|arm64|armhf|i386|riscv64>
-# Depends: crystaldiskinfo-common (= @CPACK_PACKAGE_VERSION@), libc6 (>= 2.17)
+# Depends: libc6 (>= 2.17), libstdc++6 (>= 9)
+# Recommends: crystaldiskinfo-common (= @CPACK_PACKAGE_VERSION@)
 #
 # Package: crystaldiskinfo
 # Architecture: <mapped: amd64|arm64|armhf|i386|riscv64>
-# Depends: crystaldiskinfo-common (= @CPACK_PACKAGE_VERSION@), libc6 (>= 2.17),
-#  libstdc++6 (>= 9), Qt 5 Core/Gui/Widgets (>= 5.15) or
-#  Qt 6 Core/Gui/Widgets (>= 6.2)
+# Depends: libc6 (>= 2.17), libstdc++6 (>= 9),
+#  libqt5core5a (>= 5.15) | libqt6core6 (>= 6.2),
+#  libqt5gui5 (>= 5.15) | libqt6gui6 (>= 6.2),
+#  libqt5widgets5 (>= 5.15) | libqt6widgets6 (>= 6.2)
+# Recommends: crystaldiskinfo-common (= @CPACK_PACKAGE_VERSION@)

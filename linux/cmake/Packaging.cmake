@@ -11,10 +11,10 @@ endif()
 set(CPACK_GENERATOR "DEB")
 set(CPACK_PACKAGE_NAME "crystaldiskinfo")
 set(CPACK_PACKAGE_VENDOR "CrystalDiskInfo-Linux")
-set(CPACK_PACKAGE_VERSION "0.1.0")
+set(CPACK_PACKAGE_VERSION "0.1.1")
 set(CPACK_PACKAGE_VERSION_MAJOR "0")
 set(CPACK_PACKAGE_VERSION_MINOR "1")
-set(CPACK_PACKAGE_VERSION_PATCH "0")
+set(CPACK_PACKAGE_VERSION_PATCH "1")
 set(CPACK_PACKAGE_CONTACT "CrystalDiskInfo-Linux maintainers <maintainers@example.invalid>")
 set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/CrystalDiskInfo/CrystalDiskInfo-Linux")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Disk SMART health monitor for Linux")
@@ -82,7 +82,9 @@ set(CPACK_DEBIAN_CLI_PACKAGE_ARCHITECTURE "${CDI_DEB_ARCHITECTURE}")
 set(CPACK_DEBIAN_CLI_PACKAGE_DESCRIPTION
     "CrystalDiskInfo command-line tool\n Print SMART health data as a table, CSV or JSON.")
 set(CPACK_DEBIAN_CLI_PACKAGE_DEPENDS
-    "crystaldiskinfo-common (= ${CPACK_PACKAGE_VERSION}), libc6 (>= 2.17), libstdc++6 (>= 9)")
+    "libc6 (>= 2.17), libstdc++6 (>= 9)")
+# Keep the common package optional so a single .deb installs standalone.
+set(CPACK_DEBIAN_CLI_PACKAGE_RECOMMENDS "crystaldiskinfo-common (= ${CPACK_PACKAGE_VERSION})")
 # Broad, hand-written versions keep old distributions usable; dpkg-shlibdeps
 # would pin the builder's libc/libstdc++ versions.
 set(CPACK_DEBIAN_CLI_PACKAGE_SHLIBDEPS OFF)
@@ -93,7 +95,8 @@ set(CPACK_DEBIAN_GUI_PACKAGE_ARCHITECTURE "${CDI_DEB_ARCHITECTURE}")
 set(CPACK_DEBIAN_GUI_PACKAGE_DESCRIPTION
     "CrystalDiskInfo Qt GUI\n Qt Widgets front-end for disk SMART health data.")
 set(CPACK_DEBIAN_GUI_PACKAGE_DEPENDS
-    "crystaldiskinfo-common (= ${CPACK_PACKAGE_VERSION}), libc6 (>= 2.17), libstdc++6 (>= 9), libqt5core5a (>= 5.15) | libqt6core6 (>= 6.2), libqt5gui5 (>= 5.15) | libqt6gui6 (>= 6.2), libqt5widgets5 (>= 5.15) | libqt6widgets6 (>= 6.2)")
+    "libc6 (>= 2.17), libstdc++6 (>= 9), libqt5core5a (>= 5.15) | libqt6core6 (>= 6.2), libqt5gui5 (>= 5.15) | libqt6gui6 (>= 6.2), libqt5widgets5 (>= 5.15) | libqt6widgets6 (>= 6.2)")
+set(CPACK_DEBIAN_GUI_PACKAGE_RECOMMENDS "crystaldiskinfo-common (= ${CPACK_PACKAGE_VERSION})")
 # Keep the hand-written, wide dependency alternatives; dpkg-shlibdeps would
 # generate tight Qt versions that break the old-machine compatibility policy.
 set(CPACK_DEBIAN_GUI_PACKAGE_SHLIBDEPS OFF)
